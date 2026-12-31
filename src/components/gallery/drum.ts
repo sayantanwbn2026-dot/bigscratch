@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
-/* The zoetrope: pictures line the inside of a spinning steel drum.
+/* The zoetrope: pictures line the inside of a spinning steel drum. The side nearest the viewer
+   is left open, so nothing crosses in front of the pictures, and the camera holds still.
 
    The pictures are packed side by side into one long strip on the GPU. While the drum is at
    speed the strip is read from pre-smeared copies of itself, softer the further round a picture
@@ -50,8 +51,6 @@ export type DrumState = {
   open: number; /* 0..1, camera pushed in on the picture at the back */
   hover: number | null; /* picture position being touched, in cells from the back */
   hoverAmt: number;
-  mx: number;
-  my: number; /* mouse, -0.5..0.5 */
   beat: number;
 };
 
@@ -62,7 +61,6 @@ export class Drum {
   private cam = new THREE.PerspectiveCamera(FOV, 2, 0.1, 100);
   private strip: THREE.WebGLRenderTarget;
   private smears: THREE.WebGLRenderTarget[];
-  private front = new THREE.Group();
   private lamp: THREE.SpotLight;
   private core: THREE.PointLight;
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -154,7 +152,7 @@ export class Drum {
   }
 
   private build() {
-    const { scene, front } = this;
+    const { scene } = this;
     const drum = new THREE.Group();
     scene.add(drum);
     const wall = new THREE.CylinderGeometry(R, R, HI, 240, 1, true);
@@ -175,21 +173,17 @@ export class Drum {
       m.position.y = (y0 + y1) / 2;
       return m;
     };
-    drum.add(band(-TOP - 0.25, -TOP + 0.3, 0, Math.PI * 2, R + 0.12));
+    /* rims stop short of the near side, at a point outside the picture frame */
+    const OPEN = 0.9; /* radians left open either side of the camera */
+    drum.add(band(-TOP - 0.25, -TOP + 0.3, OPEN, Math.PI * 2 - OPEN, R + 0.12));
     for (const rad of [R + 0.02, R + 0.14])
       for (const y of [TOP + 0.02, -TOP - 0.25]) {
-        const e = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.055, 12, 260), steel);
+        const e = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.055, 12, 220, Math.PI * 2 - OPEN * 2), steel);
+        e.geometry.rotateZ(Math.PI / 2 + OPEN);
         e.rotation.x = Math.PI / 2;
         e.position.y = y;
         drum.add(e);
       }
-    /* only the near half carries the outer shell and its viewing slots; the far half is seen from inside */
-    drum.add(front);
-    front.add(band(-TOP, -0.25, -Math.PI / 2, Math.PI / 2), band(0.75, 0.95, 0, Math.PI * 2));
-    const slots = 48;
-    const w = (Math.PI * 2) / slots;
-    for (let i = 0; i < slots; i++) front.add(band(-0.25, 0.75, i * w - w * 0.39, i * w + w * 0.39));
-
     scene.add(new THREE.AmbientLight(0xffb48a, 0.35));
     this.lamp.position.set(0, 10.5, 5.5);
     this.lamp.target.position.set(0, 0, -R);
@@ -260,20 +254,16 @@ export class Drum {
     u.uHeld.value.set(s.held[0] % this.n, s.held[1] % this.n, s.held[2]);
     u.uHover.value.set(s.hover ?? 99, s.hoverAmt);
     u.uDim.value = s.open;
-    this.front.rotation.y = ((s.rot * Math.PI * 2) / AROUND) % (Math.PI * 2);
-    this.front.visible = s.open < 0.6;
 
     /* opened: straight on to the picture at the back, sized to fit under the header */
     const see = 2 * Math.tan((FOV * Math.PI) / 360);
     const dist = Math.max((HI * PIC.h) / (0.8 * see), (CELL_W * PIC.w) / (0.88 * see * this.cam.aspect));
     const o = s.open;
-    const calm = 1 - o * 0.75;
-    this.eye.set(s.mx * 1.5 * calm, 4.1 - s.my * 0.9 * calm, 9.3).lerp(new THREE.Vector3(s.mx * 0.5, 0.16 - s.my * 0.3, dist - R), o);
+    this.eye.set(0, 4.1, 9.3).lerp(new THREE.Vector3(0, 0.16, dist - R), o);
     this.look.copy(HOME_LOOK).lerp(new THREE.Vector3(0, 0.16, -R), o);
     this.cam.position.copy(this.eye);
     this.cam.lookAt(this.look);
 
-    this.lamp.target.position.x = s.mx * 3.4 * calm; /* the lamp leans after the mouse */
     this.core.intensity = 12 + s.beat * 26;
     this.gl.render(this.scene, this.cam);
   }
@@ -288,9 +278,7 @@ export class Drum {
     const c = o.x * o.x + o.z * o.z - R * R;
     const q = b * b - a * c;
     if (q <= 0) return null;
-    const near = (-b - Math.sqrt(q)) / a;
     const far = (-b + Math.sqrt(q)) / a;
-    if (near > 0 && o.y + d.y * near < 0.95) return null; /* the near wall is in the way */
     const py = o.y + d.y * far;
     const px = o.x + d.x * far;
     const pz = o.z + d.z * far;

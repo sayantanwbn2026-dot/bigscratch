@@ -29,7 +29,6 @@ html,body{ background:#050505; color:var(--cream); font-family:'Archivo',sans-se
 
 html{ scrollbar-width:thin; scrollbar-color:#2a1d16 #050505; }
 :focus-visible{ outline:2px solid var(--hot); outline-offset:4px; }
-[data-magnet]{ transition:translate .6s cubic-bezier(.2,1.3,.3,1); }
 
 /* site-wide ticker (Ticker.tsx); its run is driven per frame by the scroll speed */
 .ticker{ position:fixed; left:0; right:0; bottom:0; width:100%; z-index:70; display:flex; align-items:stretch; padding:0; text-align:left; cursor:pointer;
@@ -90,7 +89,7 @@ html{ scrollbar-width:thin; scrollbar-color:#2a1d16 #050505; }
 .roll b + b{ position:absolute; left:0; top:100%; color:var(--orange); }
 :is(.nav-link, .contact):is(:hover, :focus-visible) .roll b{ transform:translateY(-100%); }
 .contact{ position:relative; overflow:hidden; display:flex; align-items:center; gap:8px; border-radius:999px; border:1.5px solid rgba(242,229,207,.8); padding:7px 20px;
-  font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; transition:border-color .3s, translate .6s cubic-bezier(.2,1.3,.3,1); }
+  font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; transition:border-color .3s; }
 .contact:hover{ border-color:var(--orange); }
 .contact-arrow{ transition:transform .35s cubic-bezier(.2,1.2,.3,1), color .3s; }
 .contact:hover .contact-arrow{ transform:translate(3px,-3px); color:var(--orange); }

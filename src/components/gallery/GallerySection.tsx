@@ -36,7 +36,7 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
   const { scrollYProgress: entry } = useScroll({ target: sectionRef, offset: ["start end", "start start"] });
   const { scrollYProgress: pinned } = useScroll({ target: sectionRef, offset: ["start start", "end end"] });
 
-  const st = useRef({ hand: 0, rot: 0, last: 0, speed: 0, from: 0, to: 0, mix: 1, open: 0, wantOpen: false, side: null as number | null, hover: 0, hoverAt: 0, mx: 0, my: 0, active: 0, end: false, drawn: 0, key: "" });
+  const st = useRef({ hand: 0, rot: 0, last: 0, speed: 0, from: 0, to: 0, mix: 1, open: 0, wantOpen: false, side: null as number | null, hover: 0, hoverAt: 0, active: 0, end: false, drawn: 0, key: "" });
   const drumRef = useRef<Drum | null>(null);
 
   const show = useCallback((on: boolean) => {
@@ -101,10 +101,6 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
       s.open += ((s.wantOpen ? 1 : 0) - s.open) * (still ? 1 : 1 - Math.exp(-dt * 5));
       if (Math.abs((s.wantOpen ? 1 : 0) - s.open) < 0.0005) s.open = s.wantOpen ? 1 : 0;
 
-      const ease = still ? 0 : 1 - Math.exp(-dt * 4);
-      s.mx += (pointer.x.get() - s.mx) * ease;
-      s.my += (pointer.y.get() - s.my) * ease;
-
       /* the picture under the mouse lights up, once the drum is slow enough to aim at */
       let over: number | null = null;
       const box = stageRef.current!.getBoundingClientRect();
@@ -125,14 +121,14 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
 
       /* draw only when something has changed */
       const beat = deck.level();
-      const key = [s.rot, s.speed, s.mix, s.open, s.mx, s.my, s.hover, beat].map((x) => x.toFixed(4)).join() + s.hoverAt.toFixed(3);
+      const key = [s.rot, s.speed, s.mix, s.open, s.hover, beat].map((x) => x.toFixed(4)).join() + s.hoverAt.toFixed(3);
       /* just before the section arrives, an unseen frame now and then keeps the pictures in GPU
          memory; left idle they are paged out and the first frames on screen would stall */
       const due = e > 0 ? key !== s.key : now - s.drawn > 220;
       if (drum && due) {
         s.key = key;
         s.drawn = now;
-        drum.render({ rot: s.rot + N * 1000, speed: s.speed, held: [mod(s.from, N), idx, smooth(0, 1, s.mix)], open: easeInOut(s.open), hover: s.hoverAt, hoverAmt: s.hover, mx: s.mx, my: s.my, beat });
+        drum.render({ rot: s.rot + N * 1000, speed: s.speed, held: [mod(s.from, N), idx, smooth(0, 1, s.mix)], open: easeInOut(s.open), hover: s.hoverAt, hoverAmt: s.hover, beat });
       }
     },
     [entry, pinned, show],
@@ -251,11 +247,11 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
         </div>
 
         <div className="gallery-tools">
-          <button className="gallery-rewind" data-on={end} inert={!end} onClick={onRewind} data-magnet>
+          <button className="gallery-rewind" data-on={end} inert={!end} onClick={onRewind}>
             Rewind to the start
           </button>
           {([-1, 1] as const).map((d) => (
-            <button key={d} className="deck-btn" data-magnet aria-label={d < 0 ? "Previous picture" : "Next picture"} onClick={() => turn(d)}>
+            <button key={d} className="deck-btn" aria-label={d < 0 ? "Previous picture" : "Next picture"} onClick={() => turn(d)}>
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                 <path d={d < 0 ? "M11 6v12L2.5 12zM21 6v12l-8.5-6z" : "M13 6v12l8.5-6zM3 6v12l8.5-6z"} />
               </svg>

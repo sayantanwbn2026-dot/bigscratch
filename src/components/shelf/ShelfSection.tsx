@@ -663,17 +663,17 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
         style={{ top: "calc(var(--rail-y) + var(--card-w) * 0.575 + 7.5vh)" }}
       >
         <div className="flex items-center gap-5 md:gap-7">
-          <button className="deck-btn" data-magnet aria-label="Previous release" onClick={() => stepTape(-1)}>
+          <button className="deck-btn" aria-label="Previous release" onClick={() => stepTape(-1)}>
             <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="currentColor"><path d="M11 6v12L2.5 12zM21 6v12l-8.5-6z" /></svg>
           </button>
-          <button className="deck-btn" data-magnet aria-label={playing ? "Pause" : "Play"} onClick={onTogglePlay}>
+          <button className="deck-btn" aria-label={playing ? "Pause" : "Play"} onClick={onTogglePlay}>
             {playing ? (
               <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
             ) : (
               <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>
             )}
           </button>
-          <button className="deck-btn" data-magnet aria-label="Next release" onClick={() => stepTape(1)}>
+          <button className="deck-btn" aria-label="Next release" onClick={() => stepTape(1)}>
             <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="currentColor"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z" /></svg>
           </button>
         </div>
@@ -699,7 +699,6 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
         <div className="hidden lg:flex items-center gap-6 text-[#F2E5CF]/85">
           <button
             className="deck-btn"
-            data-magnet
             data-on={openIdx !== null}
             aria-label={openIdx === null ? "Show tracklist" : "Hide tracklist"}
             aria-pressed={openIdx !== null}
@@ -712,7 +711,6 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
           </button>
           <button
             className="deck-btn"
-            data-magnet
             data-on={muted}
             aria-label={muted ? "Unmute" : "Mute"}
             aria-pressed={muted}

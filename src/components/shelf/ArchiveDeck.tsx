@@ -103,17 +103,17 @@ export default function ArchiveDeck(p: Props) {
             ))}
           </ol>
           <div className="adeck-transport">
-            <button className="deck-btn" data-magnet aria-label="Previous tape" onClick={() => p.onStep(-1)}>
+            <button className="deck-btn" aria-label="Previous tape" onClick={() => p.onStep(-1)}>
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12L2.5 12zM21 6v12l-8.5-6z" /></svg>
             </button>
-            <button className="adeck-play" data-magnet aria-label={playing ? "Pause" : "Play"} onClick={p.onTogglePlay}>
+            <button className="adeck-play" aria-label={playing ? "Pause" : "Play"} onClick={p.onTogglePlay}>
               {playing ? (
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
               ) : (
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>
               )}
             </button>
-            <button className="deck-btn" data-magnet aria-label="Next tape" onClick={() => p.onStep(1)}>
+            <button className="deck-btn" aria-label="Next tape" onClick={() => p.onStep(1)}>
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z" /></svg>
             </button>
             <span className="adeck-time">

@@ -22,7 +22,7 @@ const navY = (to: NavTarget) => (to === "work" ? sectionY("archive") : to === "m
 
 function ListenCTA({ playing, onToggle }: { playing: boolean; onToggle: () => void }) {
   return (
-    <button onClick={onToggle} data-magnet className="group flex items-center gap-4 cursor-pointer" aria-label={playing ? "Pause" : "Listen now"}>
+    <button onClick={onToggle} className="group flex items-center gap-4 cursor-pointer" aria-label={playing ? "Pause" : "Listen now"}>
       <span className="listen-ring grid place-items-center w-[52px] h-[52px] rounded-full border-[1.5px] border-[#FF4B12] transition-all duration-300 group-hover:scale-110 group-hover:shadow-[0_0_28px_rgba(255,75,18,.55)] group-hover:bg-[#FF4B12]/10">
         {playing ? (
           <span className="flex gap-[3px]">

@@ -6,10 +6,8 @@ import { reducedMotion } from "./smoothScroll";
    - over anything clickable the ring tightens and turns orange
    - over an element with data-cursor="Label" the ring opens into a pill
      (an empty data-cursor cancels the label of whatever is around it)
-   - elements with data-magnet lean towards the pointer
    Mouse only; touch and reduced-motion visitors keep the system behaviour. */
 const RING = 34;
-const PULL = 0.28;
 
 export default function Cursor() {
   const dotRef = useRef<HTMLDivElement>(null);
@@ -22,7 +20,7 @@ export default function Cursor() {
     const ring = ringRef.current!;
     const text = labelRef.current!;
     const root = document.documentElement;
-    const s = { x: 0, y: 0, rx: 0, ry: 0, raf: 0, last: 0, label: "", magnet: null as HTMLElement | null };
+    const s = { x: 0, y: 0, rx: 0, ry: 0, raf: 0, last: 0, label: "" };
 
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - (s.last || now)) / 1000) || 0.016;
@@ -48,21 +46,6 @@ export default function Cursor() {
       ring.dataset.label = String(!!label);
       ring.style.width = `${label ? text.offsetWidth + 30 : RING}px`;
     };
-    const release = () => {
-      if (s.magnet) s.magnet.style.translate = "";
-      s.magnet = null;
-    };
-    const attract = (el: HTMLElement | null) => {
-      if (el !== s.magnet) release();
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const [ox, oy] = (el.style.translate || "0 0").split(" ").map(parseFloat);
-      const dx = s.x - (r.left + r.width / 2 - (ox || 0));
-      const dy = s.y - (r.top + r.height / 2 - (oy || 0));
-      el.style.translate = `${(dx * PULL).toFixed(1)}px ${(dy * PULL).toFixed(1)}px`;
-      s.magnet = el;
-    };
-
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
       s.x = pointer.px = e.clientX;
@@ -75,9 +58,7 @@ export default function Cursor() {
         s.ry = s.y;
         root.classList.add("has-cursor");
       }
-      const el = e.target instanceof Element ? e.target : null;
-      read(el);
-      attract(el?.closest<HTMLElement>("[data-magnet]") ?? null);
+      read(e.target instanceof Element ? e.target : null);
       if (!s.raf) s.raf = requestAnimationFrame(tick);
     };
     const onLeave = () => {
@@ -86,7 +67,6 @@ export default function Cursor() {
       pointer.x.set(0);
       pointer.y.set(0);
       root.classList.remove("has-cursor");
-      release();
     };
     const press = (on: boolean) => () => (ring.dataset.down = String(on));
     const down = press(true);
