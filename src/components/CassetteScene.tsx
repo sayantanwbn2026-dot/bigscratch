@@ -1,9 +1,10 @@
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { ContactShadows, Environment, Lightformer, PerspectiveCamera, useTexture } from "@react-three/drei";
+import { Environment, Lightformer, PerspectiveCamera, useTexture } from "@react-three/drei";
 import type { MotionValue } from "framer-motion";
 import * as THREE from "three";
 import { deck } from "../audio/deck";
+import { Governor } from "../system/quality";
 import shape from "../assets/cassette-shape.json";
 
 /* =========================================================================
@@ -177,6 +178,8 @@ export type CassetteMotion = {
   /** a click on the shell / on the right hub */
   onTape?: () => void;
   onHub?: () => void;
+  /** stage lights, 0..1: how brightly the scene is lit */
+  power?: MotionValue<number>;
   /** written each frame: on-screen circle (px) of the right hub's spindle hole */
   portal?: { x: MotionValue<number>; y: MotionValue<number>; r: MotionValue<number> };
 };
@@ -200,7 +203,7 @@ const LIT = new THREE.Color("#c23a08");
 const smooth = (edge: readonly [number, number], x: number) => THREE.MathUtils.smoothstep(x, edge[0], edge[1]);
 
 /* state the cassette writes each frame and the camera rig reads after it */
-type Shared = { p: number; hub: THREE.Vector3; holeR: number };
+type Shared = { p: number; hub: THREE.Vector3; holeR: number; soft: { value: number } };
 
 function Cassette({ playing, motion, shared }: { playing: boolean; motion: CassetteMotion; shared: Shared }) {
   const group = useRef<THREE.Group>(null!);
@@ -223,8 +226,8 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
     for (const t of [face, back]) t.colorSpace = THREE.SRGBColorSpace;
     for (const t of [face, faceBump, back, backBump]) t.anisotropy = maxAniso;
 
-    const photo = (map: THREE.Texture, bump: THREE.Texture) =>
-      new THREE.MeshPhysicalMaterial({
+    const photo = (map: THREE.Texture, bump: THREE.Texture) => {
+      const m = new THREE.MeshPhysicalMaterial({
         map,
         emissiveMap: map,
         emissive: new THREE.Color("#ffffff"),
@@ -236,6 +239,17 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
         clearcoatRoughness: 0.06,
         envMapIntensity: 0.55,
       });
+      /* focus pull: the photo is read from a smaller, softer copy of itself as the camera closes in */
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uSoft = shared.soft;
+        const read = "vec4 texel = texture2D( map, vMapUv, uSoft );";
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform float uSoft;")
+          .replace("#include <map_fragment>", `${read} diffuseColor *= texel;`)
+          .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= texel.rgb;"); /* the same photo: one read does for both */
+      };
+      return m;
+    };
     /* no alpha cut-out: the extruded geometry already follows the silhouette and
        holes, and its edges stay smooth at any zoom (alphaTest stair-steps when magnified) */
     const frontMat = photo(face, faceBump);
@@ -272,7 +286,7 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
         backing: new THREE.RingGeometry(r, r * (SPROCKET.ringIn + 0.02), 160, 1),
       })),
     };
-  }, [face, faceBump, back, backBump, side, maxAniso]);
+  }, [face, faceBump, back, backBump, side, maxAniso, shared]);
 
   const targetHub = hubs.findIndex(({ c }) => c.x > 0); /* fly into the right-hand hub */
 
@@ -283,6 +297,7 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
     const ty = motion.tiltY?.get() ?? 0;
     const p = (shared.p = THREE.MathUtils.damp(shared.p, motion.scroll?.get() ?? 0, 6, delta));
 
+    shared.soft.value = 3.2 * smooth([0.72, 0.9], p);
     const facing = smooth(SCROLL.face, p);
     const live = 1 - smooth(SCROLL.settle, p);
     /* arrival: swings round from a deep turn once the loader clears */
@@ -353,7 +368,7 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
       {/* centre the depth on the pivot so it turns about its own middle */}
       <group position={[0, 0, DEPTH / 2]}>
         {geometries.map((geo, i) => (
-          <mesh key={i} geometry={geo} material={materials} castShadow />
+          <mesh key={i} geometry={geo} material={materials} />
         ))}
         {hubs.map(({ c, sprocket, backing }, i) => (
           <group
@@ -364,7 +379,7 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
             position={[c.x, c.y, 0.0008]}
           >
             <mesh geometry={backing} material={backingMat} />
-            <mesh geometry={sprocket} material={sprocketMats[i]} castShadow />
+            <mesh geometry={sprocket} material={sprocketMats[i]} />
           </group>
         ))}
       </group>
@@ -425,11 +440,12 @@ function CameraRig({ shared, portal }: { shared: Shared; portal?: CassetteMotion
 
   useFrame(() => {
     const p = shared.p;
-    const box = Math.min(1500, 1.25 * size.height, 1.5 * size.width);
+    const tall = size.width < 1100 && size.height > size.width * 1.1;
+    const box = Math.min(1500, 1.25 * size.height, (tall ? 1.27 : 1.5) * size.width);
     const d0 = (7.2 * 1.5 * size.height) / box;
     const k = d0 / 7.2;
     v.start.set(0, 0.55 * k, d0);
-    v.restDir.set(0, -0.05 * k, 0).sub(v.start).normalize();
+    v.restDir.set(0, (tall ? -0.24 : -0.05) * k, 0).sub(v.start).normalize();
 
     const aim = smooth(SCROLL.aim, p);
     const dolly = Math.pow(smooth(SCROLL.dolly, p), 1.6); /* accelerates into the hole */
@@ -452,6 +468,153 @@ function CameraRig({ shared, portal }: { shared: Shared; portal?: CassetteMotion
   return null;
 }
 
+/* Light coming through the hole during the flight: a warm rim on it, streaks rushing outwards, a soft
+   flash as the camera passes. One full-screen pass inside the scene, added on top of everything. */
+const FLARE_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
+const FLARE_FRAG = `
+  uniform vec2 uSize; uniform vec3 uHole; uniform vec3 uAmt; varying vec2 vUv;
+  void main(){
+    vec2 d = vec2(vUv.x * uSize.x, (1. - vUv.y) * uSize.y) - uHole.xy;
+    float l = length(d);
+    vec3 c = vec3(0.);
+    float e = l - uHole.z;
+    float line = smoothstep(2.2, .4, abs(e));
+    float halo = exp(-abs(e) / (e > 0. ? 13. : 9.));
+    c += (vec3(1., .67, .43) * .85 * line + vec3(1., .42, .09) * .5 * halo) * uAmt.x;
+    float a = degrees(atan(d.y, d.x)) / 9.;
+    float ray = smoothstep(.42, .5, fract(a)) * smoothstep(.58, .5, fract(a));
+    float R = min(uHole.z, 4000.);
+    float reach = smoothstep(R * 1.08, R * 1.7, l) * smoothstep(R * 3.2, R * 1.7, l);
+    c += vec3(1., .63, .35) * .55 * ray * reach * uAmt.y;
+    float far = length(uSize);
+    float g = l / far;
+    c += mix(vec3(1., .89, .77) * .9, vec3(1., .42, .09) * .45, smoothstep(0., .28, g)) * smoothstep(.62, .28, g) * uAmt.z;
+    gl_FragColor = vec4(c, 0.);
+  }`;
+
+function Flare({ shared, portal }: { shared: Shared; portal: NonNullable<CassetteMotion["portal"]> }) {
+  const mesh = useRef<THREE.Mesh>(null!);
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: FLARE_VERT,
+        fragmentShader: FLARE_FRAG,
+        uniforms: { uSize: { value: new THREE.Vector2() }, uHole: { value: new THREE.Vector3() }, uAmt: { value: new THREE.Vector3() } },
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneFactor,
+      }),
+    [],
+  );
+  const warm = useRef(3); /* a few invisible frames at the start build the shader before it is needed */
+  useFrame(({ size }) => {
+    const p = shared.p;
+    const { uSize, uHole, uAmt } = mat.uniforms;
+    uAmt.value.set(
+      smooth([0.5, 0.62], p) * (1 - smooth([0.9, 0.97], p)),
+      0.75 * smooth([0.72, 0.86], p) * (1 - smooth([0.88, 1], p)),
+      0.42 * smooth([0.86, 0.93], p) * (1 - smooth([0.93, 1], p)),
+    );
+    uSize.value.set(size.width, size.height);
+    uHole.value.set(portal.x.get(), portal.y.get(), portal.r.get());
+    mesh.current.visible = p > 0.5 || warm.current-- > 0;
+  });
+  return (
+    <mesh ref={mesh} material={mat} renderOrder={99} frustumCulled={false}>
+      <planeGeometry args={[2, 2]} />
+    </mesh>
+  );
+}
+
+/* The wall behind the cassette, with the hole in it. During the flight the shelf waits, whole, behind
+   this canvas; the wall (the same colours as the stage) hides all of it except what shows through the hub. */
+const WALL_FRAG = `
+  uniform vec2 uSize; uniform vec3 uHole; uniform float uOn; varying vec2 vUv;
+  void main(){
+    vec2 px = vec2(vUv.x, 1. - vUv.y) * uSize;
+    float g = length((px / uSize - .5) / vec2(.8, .65));
+    vec3 c = g < .55 ? mix(vec3(.0706, .0471, .0353), vec3(.0275, .0196, .0196), g / .55) : mix(vec3(.0275, .0196, .0196), vec3(.0157), min(1., (g - .55) / .45));
+    float row = mod(px.y, 3.);
+    c = row < 1. ? c * .6 : row < 2. ? mix(c, vec3(1., .933, .863), .03) : c;
+    c = mix(c, vec3(1., .196, .157), .035 * max(0., 1. - vUv.x / .1));
+    c = mix(c, vec3(.157, .824, 1.), .035 * max(0., 1. - (1. - vUv.x) / .1));
+    float a = uOn * smoothstep(-.8, .8, length(px - uHole.xy) - uHole.z);
+    gl_FragColor = vec4(c * a, a);
+  }`;
+
+function Wall({ shared, portal, scroll }: { shared: Shared; portal: NonNullable<CassetteMotion["portal"]>; scroll?: MotionValue<number> }) {
+  const mesh = useRef<THREE.Mesh>(null!);
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: FLARE_VERT,
+        fragmentShader: WALL_FRAG,
+        uniforms: { uSize: { value: new THREE.Vector2() }, uHole: { value: new THREE.Vector3() }, uOn: { value: 0 } },
+        transparent: true,
+        premultipliedAlpha: true,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    [],
+  );
+  const warm = useRef(3);
+  useFrame(({ size }) => {
+    const p = Math.max(shared.p, scroll?.get() ?? 0); /* up before the shelf shows, however fast the scroll */
+    mat.uniforms.uOn.value = smooth([0.2, 0.36], p);
+    mat.uniforms.uSize.value.set(size.width, size.height);
+    mat.uniforms.uHole.value.set(portal.x.get(), portal.y.get(), portal.r.get());
+    mesh.current.visible = p > 0.2 || warm.current-- > 0;
+  });
+  /* drawn with the solid things, before the cassette, so the cassette covers it */
+  return (
+    <mesh ref={mesh} material={mat} renderOrder={-10} frustumCulled={false}>
+      <planeGeometry args={[2, 2]} />
+    </mesh>
+  );
+}
+
+/* the cassette's shadow on the floor: a soft pool that narrows as the tape turns away */
+function FloorShadow() {
+  const map = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d")!;
+    const f = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [o, a] of [[0, 1], [0.35, 0.72], [0.65, 0.28], [1, 0]]) f.addColorStop(o, `rgba(0,0,0,${a})`);
+    g.fillStyle = f;
+    g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }, []);
+  return (
+    <mesh position={[0, -1.45 * REST.scale, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-1}>
+      <planeGeometry args={[6.2, 2.6]} />
+      <meshBasicMaterial map={map} transparent opacity={0.55} depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+
+/* keeps the frame rate up and the stage lights in step */
+const FULL_DPR = Math.min(window.devicePixelRatio || 1, 1.75);
+
+function Stage({ power, onDpr }: { power?: MotionValue<number>; onDpr: (dpr: number) => void }) {
+  const gl = useThree((s) => s.gl);
+  const governor = useMemo(() => new Governor([1, 0.88, 0.78], (k) => onDpr(FULL_DPR * k)), [onDpr]);
+  useEffect(() => {
+    if (!power) return;
+    gl.debug.checkShaderErrors = import.meta.env.DEV; /* reading the log back stalls the page */
+    const light = (v: number) => (gl.toneMappingExposure = v);
+    light(power.get());
+    return power.on("change", light);
+  }, [gl, power]);
+  useFrame(() => governor.tick(performance.now()), -2);
+  return null;
+}
+
 export default function CassetteScene({
   playing,
   active = true,
@@ -465,12 +628,16 @@ export default function CassetteScene({
   interactive?: boolean;
   motion?: CassetteMotion;
 }) {
-  const shared = useMemo<Shared>(() => ({ p: 0, hub: new THREE.Vector3(), holeR: 0 }), []);
+  const [dpr, setDpr] = useState(FULL_DPR);
+  const shared = useMemo<Shared>(() => ({ p: 0, hub: new THREE.Vector3(), holeR: 0, soft: { value: 0 } }), []);
   return (
     <div className="absolute inset-0 pointer-events-none">
       <Canvas
         frameloop={active ? "always" : "never"}
-        dpr={[1, 2]}
+        dpr={dpr}
+        /* layout size, not size on screen: this stage is scaled back when About slides over it,
+           and measuring that would rebuild the whole drawing buffer on every step of the scroll */
+        resize={{ scroll: false, offsetSize: true }}
         gl={{ antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1 }}
         style={{ width: "100%", height: "100%", pointerEvents: interactive ? "auto" : "none" }}
       >
@@ -494,7 +661,10 @@ export default function CassetteScene({
         </Suspense>
         <CameraRig shared={shared} portal={motion.portal} />
 
-        <ContactShadows position={[0, -1.45 * REST.scale, 0]} opacity={0.55} scale={7} blur={2.8} far={3} resolution={512} color="#000000" />
+        <FloorShadow />
+        {motion.portal && <Wall shared={shared} portal={motion.portal} scroll={motion.scroll} />}
+        {motion.portal && <Flare shared={shared} portal={motion.portal} />}
+        <Stage power={motion.power} onDpr={setDpr} />
       </Canvas>
     </div>
   );

@@ -22,7 +22,7 @@ export default function ReleaseCover({ kind }: { kind: CoverKind }) {
     case "live":
       return (
         <div className="rc rc-live">
-          <span className="rc-k text-[#0b0908]">Rec_2023</span>
+          <span className="rc-k text-[#0b0908]">Live, 2023</span>
           <span className="rc-wave" />
           <span className="rc-t text-[#0b0908] text-[13cqw]">Live /<br />Archive</span>
         </div>
@@ -30,14 +30,14 @@ export default function ReleaseCover({ kind }: { kind: CoverKind }) {
     case "night":
       return (
         <div className="rc rc-night">
-          <span className="rc-k text-[#F2E5CF]">Side_B</span>
+          <span className="rc-k text-[#F2E5CF]">Side B</span>
           <span className="rc-t text-[#F2E5CF] text-[15cqw]">Night<br />Tape</span>
         </div>
       );
     case "signal":
       return (
         <div className="rc rc-signal">
-          <span className="rc-k text-[#FF6A16]">EP_2022</span>
+          <span className="rc-k text-[#FF6A16]">EP, 2022</span>
           <span className="rc-t text-[#F2E5CF] text-[13cqw]">Signal /<br />Noise</span>
         </div>
       );

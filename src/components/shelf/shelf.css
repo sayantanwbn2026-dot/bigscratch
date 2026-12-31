@@ -23,18 +23,20 @@
   background: linear-gradient(160deg, rgba(255,220,190,.13), rgba(242,229,207,.035) 45%, rgba(255,106,22,.06));
   border: 1px solid rgba(242,229,207,.24);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 40px 80px rgba(0,0,0,.6);
-  transition: border-color .15s, box-shadow .15s;
 }
 .case::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: linear-gradient(120deg, rgba(255,255,255,.16) 0%, transparent 28%, transparent 70%, rgba(255,255,255,.05) 100%);
 }
-/* the centre card glows, and pulses with the music (--level, 0..1) */
-.case[data-active="true"] {
-  border-color: rgba(255,140,80,calc(.6 + var(--level, 0) * .4));
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 1px rgba(255,75,18,.25), 0 40px 90px rgba(0,0,0,.65),
-    0 0 calc(120px + var(--level, 0) * 140px) rgba(255,75,18,calc(.3 + var(--level, 0) * .4));
+/* the centre card glows */
+.case[data-active="true"], .case[data-featured="true"] {
+  border-color: rgba(255,140,80,.7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 1px rgba(255,75,18,.25), 0 40px 90px rgba(0,0,0,.65), 0 0 120px rgba(255,75,18,.3);
 }
+/* the swell of light behind the loaded tape while it plays; its opacity is the music */
+.case-beat { position: absolute; left: calc(var(--case-w) * -1.15); top: calc(var(--case-w) * -1.25); width: calc(var(--case-w) * 2.3); height: calc(var(--case-w) * 2.5); opacity: 0; display: none; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255,75,18,.75) 30%, rgba(255,75,18,.3) 58%, rgba(255,75,18,.08) 82%, transparent); }
+.case-wrap[data-active="true"] .case-beat, .case-wrap[data-featured="true"] .case-beat { display: block; will-change: opacity; }
 .case:focus-visible { outline: 2px solid var(--hot); outline-offset: 4px; }
 
 /* front shows the artwork; the back (J-card) is mirrored so it reads correctly once the case turns 180° */
@@ -62,27 +64,27 @@
 }
 .jcard::before { content: ""; position: absolute; inset: 0; opacity: .45; border-radius: inherit; pointer-events: none;
   background-image: radial-gradient(rgba(60,40,20,.25) .6px, transparent .8px); background-size: 4px 4px; }
-.jcard-top { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 3.2cqw; letter-spacing: .14em; text-transform: uppercase; color: rgba(11,9,8,.55); }
-.jcard-title { margin-top: 3cqw; font-family: 'Anton', sans-serif; font-style: italic; font-size: 11cqw; line-height: .95; transform: skewX(-6deg); transform-origin: left; text-transform: uppercase; }
+.jcard-top { display: flex; justify-content: space-between; font-size: 4cqw; font-weight: 500; color: rgba(11,9,8,.62); }
+.jcard-title { margin-top: 3cqw; font-family: var(--display); font-style: italic; font-size: 11cqw; line-height: .95; transform: skewX(-6deg); transform-origin: left; text-transform: uppercase; }
 .jcard-list { list-style: none; margin-top: 4cqw; border-top: 1.5px solid #0b0908; flex: 1; overflow: hidden; }
-.jcard-list button { position: relative; width: 100%; display: flex; align-items: center; gap: 3cqw; padding: 2.6cqw 1.5cqw; text-align: left;
+.jcard-list button { position: relative; width: 100%; display: flex; align-items: center; gap: 3cqw; padding: 1.95cqw 1.5cqw; text-align: left;
   border-bottom: 1px solid rgba(11,9,8,.16); font-size: 4.6cqw; font-weight: 600; color: #0b0908; cursor: pointer; transition: background .2s, color .2s; }
 .jcard-list button:hover:not([data-on="true"]) { background: rgba(11,9,8,.07); }
 .jcard-list .name { transition: transform .35s cubic-bezier(.2,1,.3,1); }
 .jcard-list button:hover .name { transform: translateX(1.4cqw); }
 .jcard-list button[data-on="true"] { background: #0b0908; color: var(--cream); }
-.jcard-list .n { font-family: 'JetBrains Mono', monospace; font-size: 3.2cqw; color: rgba(11,9,8,.5); width: 5cqw; flex: none; }
+.jcard-list .n { font-size: 4cqw; font-variant-numeric: tabular-nums; color: rgba(11,9,8,.5); width: 5cqw; flex: none; }
 .jcard-list .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.jcard-list .len { font-family: 'JetBrains Mono', monospace; font-size: 3.2cqw; color: rgba(11,9,8,.55); }
+.jcard-list .len { font-size: 4cqw; font-variant-numeric: tabular-nums; color: rgba(11,9,8,.55); }
 .jcard-list button[data-on="true"] .n, .jcard-list button[data-on="true"] .len { color: var(--hot); }
 .jcard-list .eq { display: flex; gap: .7cqw; align-items: center; height: 4cqw; }
 .jcard-list .eq i { width: .9cqw; height: 100%; background: var(--hot); transform-origin: center; animation: eqBar 1s ease-in-out infinite; }
 .jcard-list .eq i:nth-child(2) { animation-delay: .18s; } .jcard-list .eq i:nth-child(3) { animation-delay: .36s; }
-.jcard-close { margin-top: 3cqw; align-self: flex-end; font-family: 'JetBrains Mono', monospace; font-size: 3.2cqw; letter-spacing: .14em; text-transform: uppercase; color: #b0340c; cursor: pointer; }
+.jcard-close { margin: 0 -5cqw -4cqw 0; align-self: flex-end; padding: 4cqw 5cqw 4cqw 9cqw; font-size: 4.4cqw; font-weight: 600; color: #b0340c; cursor: pointer; }
 
 /* stage: horizontal swipes belong to the rail, vertical ones scroll the page */
 .shelf-stage { touch-action: pan-y; }
-.shelf-halo { background: radial-gradient(ellipse at center, rgba(255,75,18,.3), rgba(168,50,103,.08) 45%, transparent 70%); filter: blur(30px); }
+.shelf-halo { background: radial-gradient(closest-side, rgba(255,75,18,.27), rgba(228,66,42,.17) 28%, rgba(180,52,86,.07) 58%, transparent); }
 
 /* caption strip under the artwork: title centred both ways */
 .case-cap { display: flex; align-items: center; justify-content: center; height: 18cqw; padding: 0 3cqw; }
@@ -91,8 +93,8 @@
 /* artwork */
 .rc { position: relative; width: 100%; aspect-ratio: 1; border-radius: 3px; overflow: hidden; display: block; }
 .rc::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(135deg, rgba(255,255,255,.14), transparent 35%); }
-.rc-t { position: absolute; left: 9%; bottom: 8%; z-index: 2; font-family: 'Anton', sans-serif; line-height: .9; text-transform: uppercase; text-align: left; }
-.rc-k { position: absolute; left: 9%; top: 8%; z-index: 2; font-family: 'JetBrains Mono', monospace; font-size: 3.4cqw; letter-spacing: .2em; text-transform: uppercase; }
+.rc-t { position: absolute; left: 9%; bottom: 8%; z-index: 2; font-family: var(--display); line-height: .9; text-transform: uppercase; text-align: left; }
+.rc-k { position: absolute; left: 9%; top: 8%; z-index: 2; font-family: var(--ui); font-weight: 600; font-size: 5cqw; }
 
 .rc-bigscratch { background: #0b0908 url(/shelf/cover-face.webp) 27% 30% / 265% auto no-repeat; }
 .rc-night { background: #0b0908 url(/shelf/cover-back.webp) 24% 46% / 230% auto no-repeat; }
@@ -116,14 +118,50 @@
 
 /* glass deck bar */
 .deck-bar {
+  position: absolute; left: 0; right: 0; margin-inline: auto; top: calc(var(--rail-y) + var(--card-w) * .575 + 7.5vh); width: min(900px, 90vw); height: 80px;
+  display: flex; align-items: center; gap: 24px; padding: 0 30px; border-radius: 10px;
   background: linear-gradient(180deg, rgba(242,229,207,.09), rgba(242,229,207,.03));
   border: 1px solid rgba(242,229,207,.2);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.4), 0 30px 60px rgba(0,0,0,.55);
 }
-.deck-btn { color: var(--cream); cursor: pointer; padding: 8px; margin: -8px; transition: color .25s, transform .35s cubic-bezier(.2,1.6,.4,1), translate .6s cubic-bezier(.2,1.3,.3,1); }
+.deck-btn { color: var(--cream); cursor: pointer; padding: 13px; margin: -13px; transition: color .25s, transform .35s cubic-bezier(.2,1.6,.4,1), translate .6s cubic-bezier(.2,1.3,.3,1); }
 .deck-btn:hover, .deck-btn[data-on="true"] { color: var(--hot); }
 .deck-btn:hover { transform: scale(1.16); }
 .deck-btn:active { transform: scale(.9); }
+
+.deck-keys { display: flex; align-items: center; gap: 26px; flex: none; }
+.deck-now { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.deck-cover { width: 52px; height: 52px; flex: none; border-radius: 3px; overflow: hidden; container-type: inline-size; box-shadow: 0 0 0 1px rgba(242,229,207,.25); }
+.deck-title { font-size: 16px; font-weight: 600; line-height: 1.3; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deck-time { white-space: nowrap; color: rgba(242,229,207,.85); }
+
+/* the artist stands just right of centre, in front of the centre card's edge and the player,
+   head bowed at card height, feet on the floor below the player */
+.deck-bar, .shelf-story, .shelf-hint { will-change: transform, opacity; }
+.shelf-halo { will-change: transform, opacity; }
+.shelf-artist { position: absolute; width: 0; pointer-events: none; will-change: opacity; left: calc(50% + var(--card-w) * .5); top: calc(40% - min(15vw, 290px) * .3); bottom: 3.5%; }
+.shelf-story { position: absolute; left: 48px; bottom: 30px; max-width: 15em; pointer-events: none; font-size: clamp(21px, 1.55vw, 28px); }
+.shelf-hint { position: absolute; right: 56px; bottom: 32px; display: flex; gap: 16px; pointer-events: none; }
+.shelf-hint b { font-weight: 600; color: var(--hot); }
+@media (max-width: 900px) { .deck-time, .deck-bar .scrub { display: none; } }
+
+/* phones held upright (ShelfSection isTall) */
+.shelf-stage[data-tall="true"] .deck-bar { left: var(--edge); right: var(--edge); top: auto; bottom: 20px; width: auto; height: 76px; z-index: 2; padding: 0 20px 0 12px; justify-content: space-between; gap: 14px;
+  background: linear-gradient(180deg, #211712, #15100d); }
+.shelf-stage[data-tall="true"] .deck-now { order: -1; flex: 1; gap: 12px; }
+.shelf-stage[data-tall="true"] .deck-keys { gap: 18px; }
+.shelf-stage[data-tall="true"] .deck-keys svg { width: 22px; height: 22px; }
+.shelf-stage[data-tall="true"] .shelf-artist { left: 74%; top: calc(var(--rail-y) + var(--card-w) * .53); bottom: 100px; }
+.shelf-stage[data-tall="true"] .shelf-story { left: var(--edge); right: auto; bottom: auto; top: calc(var(--rail-y) + var(--card-w) * .6 + 9svh); width: 50%; font-size: clamp(22px, 6.6vw, 30px); }
+.shelf-stage[data-tall="true"] .shelf-hint { left: var(--edge); right: auto; bottom: 116px; }
+
+/* tablets: the same arrangement, with the player no wider than it needs to be */
+@media (min-width: 700px) { .shelf-stage[data-tall="true"] .shelf-story { font-size: 38px; width: 44%; } .shelf-stage[data-tall="true"] .shelf-artist { left: 68%; } }
+/* a phone on its side */
+.shelf-stage[data-short="true"] .deck-bar { height: 56px; top: calc(var(--rail-y) + var(--card-w) * .575 + 5vh); padding: 0 22px; gap: 18px; }
+.shelf-stage[data-short="true"] .deck-cover { width: 38px; height: 38px; }
+.shelf-stage[data-short="true"] .shelf-story { bottom: 16px; max-width: none; font-size: 18px; white-space: nowrap; }
+.shelf-stage[data-short="true"] .shelf-hint { bottom: 18px; }
 
 /* ---------------- the artist (Character.tsx) ---------------- */
 .artist {
@@ -132,14 +170,7 @@
   aspect-ratio: 495 / 1401;
   transform: translateX(-50%);
 }
-.artist img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  user-select: none;
-}
+.artist-body { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* warm light pooled on the floor around the feet, so the shadows have something to fall on */
 .artist-pool {
   position: absolute;
@@ -149,17 +180,9 @@
   height: 26%;
   transform: translateX(-42%);
   background: radial-gradient(closest-side, rgba(255, 128, 60, 0.2), rgba(255, 106, 22, 0.08) 48%, rgba(255, 106, 22, 0) 100%);
-  filter: blur(6px);
 }
-/* the silhouette laid back across the floor, away from the light (front-left) */
-.artist-cast {
-  transform-origin: 50% 99.6%;
-  transform: scaleY(0.2) skewX(-38deg);
-  filter: brightness(0) blur(5px);
-  opacity: 0.62;
-  -webkit-mask-image: linear-gradient(to top, #000 10%, rgba(0, 0, 0, 0.55) 55%, transparent 100%);
-  mask-image: linear-gradient(to top, #000 10%, rgba(0, 0, 0, 0.55) 55%, transparent 100%);
-}
+/* the silhouette laid along the floor away from the light, and a soft dark close behind the figure (scripts/build_beam.py) */
+.artist-shade { position: absolute; left: 50%; top: -7%; width: 566.06%; height: 112%; transform: translateX(-50%); }
 /* occlusion where the shoes meet the floor: a tight dark core inside a softer spread */
 .artist-contact {
   position: absolute;
@@ -172,6 +195,4 @@
     radial-gradient(closest-side at 70% 55%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0) 100%) 100% 0 / 55% 100% no-repeat,
     radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 100%);
 }
-.artist-body {
-  filter: drop-shadow(0 0 22px rgba(0, 0, 0, 0.35));
-}
+

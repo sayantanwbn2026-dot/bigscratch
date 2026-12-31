@@ -2,94 +2,95 @@
 
 /* pulled up one screen: it slides over the archive, which holds still and sinks back behind it */
 .about { position: relative; z-index: 10; margin-top: -100svh; }
+/* the shadow it throws on the section it slides over */
+.about::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 130px; pointer-events: none; background: linear-gradient(transparent, rgba(0, 0, 0, .3) 45%, rgba(0, 0, 0, .75)); }
 .about-stage {
-  position: sticky; top: 0; height: calc(100svh - 34px); min-height: 560px; overflow: hidden;
-  box-shadow: 0 -1px 0 rgba(242, 229, 207, .16), 0 -60px 120px rgba(0, 0, 0, .8);
-  background: var(--vhs), radial-gradient(ellipse 80% 70% at 55% 50%, #150c08 0%, #070505 55%, #040404 100%);
+  position: sticky; top: 0; height: calc(100svh - 34px); overflow: hidden; will-change: transform;
+  border-top: 1px solid rgba(242, 229, 207, .16);
+  background: var(--vhs), radial-gradient(ellipse 80% 70% at 55% 50%, #150c08 0%, #070505 55%, #040404 100%) #040404; /* the solid colour lets the browser skip whatever is behind */
 }
 
 /* ---------------- the reel ---------------- */
 .reel { position: absolute; aspect-ratio: 1; will-change: transform; isolation: isolate; border-radius: 50%; }
 /* its shadow stays under it while the disc turns */
 .reel::before { content: ""; position: absolute; inset: 1.5%; border-radius: 50%; box-shadow: 0 50px 90px rgba(0, 0, 0, .8); }
-.reel img {
-  position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; will-change: transform; pointer-events: none; }
+.reel canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 50%; pointer-events: none; will-change: transform; }
 .reel span { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
 /* fixed light baked by scripts/build_reel.py. The grooves are concentric, so these layers carry
    the groove pattern and stay registered while the disc turns: the streaks sweep across real rings */
-.reel .reel-shade { background: url(/about/reel-shade.webp) center / 100% 100% no-repeat; mix-blend-mode: multiply; }
-.reel .reel-spec { background: url(/about/reel-spec.webp) center / 100% 100% no-repeat; mix-blend-mode: color-dodge; }
+.reel .reel-shade { mix-blend-mode: multiply; }
+.reel .reel-spec { mix-blend-mode: color-dodge; }
 /* a breath of the orange stage light on the right edge */
-.reel-rim { background: radial-gradient(circle at 100% 48%, rgba(255, 106, 22, .12), transparent 38%); mix-blend-mode: screen; }
+.reel-rim { background: radial-gradient(circle at 100% 48%, rgba(255, 106, 22, .12), transparent 38%); }
 
-/* ---------------- the tape ribbon ---------------- */
-.about-tape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.about-tape path {
-  fill: none; stroke-linecap: butt; stroke-linejoin: round;
-  stroke-dasharray: var(--len) var(--len); stroke-dashoffset: var(--off);
-}
-.t-edge { stroke: #120a06; stroke-width: calc(var(--tape-w) + 4px); }
-.t-body { stroke: url(#tapeBody); stroke-width: var(--tape-w); }
-.t-sheen { stroke: rgba(255, 190, 140, .1); stroke-width: calc(var(--tape-w) * .34); }
-/* glints that slide along the running tape */
-.about-tape .t-run {
-  stroke: rgba(255, 214, 178, .2); stroke-width: calc(var(--tape-w) * .18); stroke-linecap: round;
-  stroke-dasharray: 140 420; filter: blur(1.5px); stroke-dashoffset: var(--run); opacity: var(--runop, 0);
-}
+/* ---------------- the tape ribbon (drawn by AboutSection paintTape) ---------------- */
+.about-tape { position: absolute; left: 0; width: 100%; display: block; pointer-events: none; }
 
 /* ---------------- years on the ribbon ---------------- */
 .about-year { position: absolute; left: 0; top: 0; padding: 4px 10px; text-align: center; white-space: nowrap; cursor: pointer; visibility: hidden; will-change: transform, opacity; }
-.about-year b { display: block; font-family: 'Anton', sans-serif; font-weight: 400; font-size: clamp(40px, 3.3vw, 64px); line-height: 1; color: rgba(242, 229, 207, .78); transition: color .35s, text-shadow .35s, translate .5s cubic-bezier(.2, 1.5, .4, 1); }
+.about-year b { display: block; font-family: var(--display); font-weight: 400; font-size: clamp(40px, 3.3vw, 64px); line-height: 1; color: rgba(242, 229, 207, .78); transition: color .35s, text-shadow .35s, translate .5s cubic-bezier(.2, 1.5, .4, 1); }
 .about-year:hover b { translate: 0 -5px; color: var(--cream); }
-.about-year span { display: block; margin-top: 6px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: rgba(217, 201, 174, .7); }
+.about-year span { display: block; margin-top: 6px; font-size: 13px; font-weight: 500; color: rgba(217, 201, 174, .75); }
 .about-year[data-on="true"] b { color: var(--orange); text-shadow: 0 0 34px rgba(255, 75, 18, .6); }
 .about-year[data-on="true"] span { color: var(--cream); }
 
-/* ---------------- chapter copy: a mono liner-notes card ---------------- */
-.about-mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: rgba(217, 201, 174, .7); }
-.about-copy {
-  --rule: rgba(242, 229, 207, .16);
-  position: absolute; left: 0; right: 0; margin: 0 auto; top: clamp(88px, 13vh, 130px);
-  width: min(640px, 44vw); font-family: 'JetBrains Mono', monospace; color: var(--cream);
-  will-change: transform, opacity;
-}
-/* small label: ABOUT — 03 / 06 */
-.ab-top { text-align: center; font-size: 10.5px; letter-spacing: .32em; text-transform: uppercase; color: rgba(217, 201, 174, .5); }
-.ab-top i { font-style: normal; margin: 0 .5em; opacity: .5; }
-.ab-top b { font-weight: 500; color: var(--orange); display: inline-block; animation: abTick .5s cubic-bezier(.2, .8, .2, 1) both; }
-
-/* the headline, set in heavy mono */
-.ab-head {
-  margin-top: clamp(18px, 3.4vh, 32px); text-align: center; text-transform: uppercase;
-  font-weight: 800; font-size: clamp(30px, min(3.2vw, 6.8vh), 58px); line-height: 1; letter-spacing: -.05em; white-space: nowrap;
-}
-.ab-head em { font-style: normal; color: var(--orange); }
+/* ---------------- the chapter: a line of story, its year, and what happened ---------------- */
+.about-copy { position: absolute; left: 0; right: 0; margin: 0 auto; top: clamp(84px, 11.5vh, 116px); width: min(760px, 52vw); text-align: center; will-change: transform, opacity; }
+.ab-top { font-size: clamp(18px, 1.35vw, 24px); color: rgba(242, 229, 207, .72); animation: abTick .6s cubic-bezier(.2, .8, .2, 1) both; }
+.ab-head { margin-top: clamp(8px, 1.4vh, 16px); font-family: var(--display); font-weight: 400; font-style: italic; text-transform: uppercase;
+  font-size: clamp(46px, min(6.2vw, 13.4vh), 122px); line-height: 1.08; letter-spacing: -.005em; white-space: nowrap; }
+.ab-head > span { display: inline-block; transform: skewX(-6deg); }
+.ab-head em { font-style: inherit; color: var(--orange); }
 /* the drum: a one-character window on a column of digits, soft at the edges like a tape counter */
-.ab-drum { display: inline-block; height: 1em; overflow: hidden; vertical-align: top;
-  -webkit-mask: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+.ab-drum { display: inline-block; height: 1.08em; overflow: hidden; vertical-align: top; padding-right: .06em;
+  -webkit-mask: linear-gradient(transparent, #000 9%, #000 91%, transparent); mask: linear-gradient(transparent, #000 9%, #000 91%, transparent); }
 .ab-drum > span { display: block; will-change: transform; }
-.ab-drum b { display: block; height: 1em; font-weight: inherit; }
+.ab-drum b { display: block; height: 1.08em; font-weight: inherit; text-align: left; }
+.ab-drum i { margin-left: -.02em; font-style: inherit; color: var(--cream); }
+.ab-text { margin: clamp(10px, 1.8vh, 20px) auto 0; max-width: 31em; font-family: var(--voice); font-size: clamp(16px, 1.15vw, 21px); line-height: 1.55; letter-spacing: -.02em; color: rgba(242, 229, 207, .86); text-wrap: balance; }
+.ab-text span { display: inline-block; white-space: pre; animation: abWord .55s calc(var(--i) * 20ms) cubic-bezier(.2, .8, .2, 1) both; }
 
-/* one quiet line of copy */
-.ab-text {
-  margin: clamp(16px, 3vh, 28px) auto 0; max-width: 44ch; text-align: center;
-  font-size: clamp(11.5px, .76vw, 13px); line-height: 1.9; letter-spacing: .01em; color: rgba(242, 229, 207, .6);
-}
-.ab-text span { display: inline-block; white-space: pre; animation: abWord .6s calc(var(--i) * 22ms) cubic-bezier(.2, .8, .2, 1) both; }
-
-@keyframes abWord { from { opacity: 0; translate: 0 .7em; filter: blur(4px); } to { opacity: 1; translate: 0 0; filter: none; } }
-@keyframes abTick { from { opacity: 0; translate: 0 -60%; } to { opacity: 1; translate: 0 0; } }
+@keyframes abWord { from { opacity: 0; translate: 0 .6em; } to { opacity: 1; translate: 0 0; } }
+@keyframes abTick { from { opacity: 0; translate: 0 -40%; } to { opacity: 1; translate: 0 0; } }
 
 /* ---------------- artist + scroll meter ---------------- */
 .about-artist { position: absolute; left: 87%; top: 15%; bottom: 3.5%; width: 0; pointer-events: none; will-change: transform, opacity; }
-.about-scroll { pointer-events: none; position: absolute; left: clamp(20px, 5vw, 96px); bottom: 30px; display: flex; align-items: center; gap: 12px; }
-.about-scroll i { display: block; width: 120px; height: 2px; background: rgba(242, 229, 207, .15); overflow: hidden; }
-.about-scroll b { display: block; height: 100%; background: var(--hot); box-shadow: 0 0 10px var(--hot); transform-origin: left; transform: scaleX(0); }
+/* the truss light. It strikes once when the section lands, the way a lamp catches, and from then on
+   the scroll turns it up: low in the first year, full in the last (AboutSection, lampRef).
+   Box: .75 of the figure's height either side, from .75 above the head to .12 below the feet */
+.beam-power { position: absolute; inset: 0; opacity: 0; will-change: opacity; }
+.beam { position: absolute; inset: 0; opacity: 0; transition: opacity .5s; }
+.beam-shaft { position: absolute; left: 50%; top: -75%; width: 424.55%; height: 187%; transform: translateX(-50%); }
+.beam[data-on="true"] { opacity: 1; animation: strike 1.15s .1s linear backwards; }
+@keyframes strike { 0% { opacity: 0; } 7% { opacity: .6; } 13% { opacity: .12; } 24% { opacity: .2; } 30% { opacity: .75; } 38% { opacity: .5; } 100% { opacity: 1; } }
+.about-scroll { pointer-events: none; position: absolute; left: 48px; bottom: 30px; display: flex; align-items: center; gap: 14px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; color: rgba(217, 201, 174, .75); }
+.about-scroll i { display: block; width: 150px; height: 2px; background: rgba(242, 229, 207, .18); overflow: hidden; }
+.about-scroll b { display: block; height: 100%; background: var(--hot); transform-origin: left; transform: scaleX(0); }
 
 @media (max-width: 900px) {
-  .about-copy { width: 88vw; top: 84px; }
+  .about-copy { width: 84vw; }
   .about-artist { left: 82%; top: 38%; }
 }
+/* phones held upright: the words run left, big, over the top; the artist stands below them */
+@media (max-width: 1099px) and (max-aspect-ratio: 5/6) {
+  .about-copy { left: var(--edge); right: var(--edge); margin: 0; width: auto; top: 78px; text-align: left; }
+  .ab-top { font-size: 19px; }
+  .ab-head { margin-top: 4px; font-size: min(14vw, 9svh); }
+  .ab-text { margin: 8px 0 0; max-width: 21em; font-size: clamp(16px, 4.5vw, 19px); line-height: 1.45; }
+  .about-artist { left: 79%; top: 42%; bottom: 3%; }
+  .about-year b { font-size: 46px; }
+  .about-scroll { left: var(--edge); bottom: 22px; } .about-scroll i { width: 84px; }
+}
+/* tablets, upright */
+@media (min-width: 700px) and (max-width: 1099px) and (max-aspect-ratio: 5/6) {
+  .about-copy { top: 112px; } .ab-top { font-size: 26px; } .ab-head { font-size: min(13.4vw, 10svh); } .ab-text { font-size: 24px; margin-top: 14px; }
+  .about-artist { left: 74%; top: 40%; } .about-year b { font-size: 72px; } .about-year span { font-size: 16px; }
+}
+/* a phone on its side */
+@media (max-height: 480px) {
+  .about-copy { top: 50px; } .ab-top { font-size: 15px; } .ab-head { font-size: 46px; margin-top: 0; } .ab-text { font-size: 15px; line-height: 1.3; margin-top: 2px; } .about-year b { font-size: 34px; } .about-year span { margin-top: 2px; }
+  .about-scroll { bottom: 12px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .ab-top b, .ab-text span { animation: none; }
+  .ab-top, .ab-text span, .beam[data-on="true"] { animation: none; }
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Sparkle } from "../components/Glyphs";
 import type { SectionId } from "./journey";
+import { lockScroll } from "./smoothScroll";
 
 /* Fixed site header. Links travel the page like winding a tape; the one for
    the section on screen stays lit. Phones get the same links behind a Menu button. */
@@ -18,9 +19,13 @@ export default function Header({ ready, section, live, onNav }: { ready: boolean
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
+    lockScroll(true);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      lockScroll(false);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open]);
   const go = (to: NavTarget) => (e: React.MouseEvent) => {
     e.preventDefault();

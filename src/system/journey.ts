@@ -26,10 +26,17 @@ export const SECTIONS: { id: SectionId; label: string }[] = [
 
 type Station = { y: number; section: SectionId };
 
+/* measured once and kept until the window changes size: reading layout on every scroll frame is slow */
+const frames = new Map<string, { top: number; range: number }>();
+window.addEventListener("resize", () => frames.clear());
 const frame = (id: string) => {
+  const known = frames.get(id);
+  if (known) return known;
   const el = document.getElementById(id);
   if (!el) return null;
-  return { top: el.offsetTop, range: el.offsetHeight - window.innerHeight };
+  const f = { top: el.offsetTop, range: el.offsetHeight - document.documentElement.clientHeight };
+  frames.set(id, f);
+  return f;
 };
 
 /** scroll position where gallery stop k rests; the last one is the very end of the page */
@@ -37,6 +44,9 @@ export function stopY(k: number) {
   const s = frame("gallery");
   return s ? s.top + (s.range * k) / (STOPS - 1) : 0;
 }
+
+/** the very end of the page */
+export const sectionEnd = () => stopY(STOPS - 1);
 
 /** scroll position where About chapter i is centred; the last one rests just before the gallery slides in */
 export function chapterY(i: number) {

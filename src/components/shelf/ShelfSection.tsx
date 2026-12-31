@@ -11,6 +11,7 @@ import ArchiveDeck from "./ArchiveDeck";
 import Scrub from "../Scrub";
 import { deck } from "../../audio/deck";
 import { pointer } from "../../system/pointer";
+import { numberWord } from "../../utils/words";
 import { reducedMotion } from "../../system/smoothScroll";
 import "./shelf.css";
 import "./archive.css";
@@ -34,8 +35,10 @@ const N = RELEASES.length;
 const STEP = 18; /* degrees between neighbouring cards on the rail */
 /* the rail's centre line, as a fraction of the stage height; it sits high, well behind the artist */
 const RAIL_Y = 0.34;
+/* phones and tablets held upright: the rail goes to the top, the artist stands below it, the player sits under the thumb */
+const isTall = (vw: number, vh: number) => vw < 1100 && vh > vw * 1.2;
 /* rail cards are kept small so the rail reads as far back from the artist */
-const railCardW = (vw: number) => clamp(vw * 0.12, 150, 232);
+const railCardW = (vw: number, vh: number) => (isTall(vw, vh) ? Math.min(vw * 0.44, vh * 0.225) : clamp(Math.min(vw * 0.12, vh * 0.3), 110, 232));
 /* stiffness / damping; damping ratio c / (2·√k) ≈ 0.5–0.7 overshoots a little and settles */
 const SPRING = { rot: { k: 150, c: 12 }, flat: { k: 90, c: 12 }, flip: { k: 110, c: 15 }, hover: { k: 210, c: 17 } };
 /* a long spin winds at this many cards per second at most */
@@ -87,6 +90,7 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]); /* moved in 3D */
   const caseRefs = useRef<(HTMLDivElement | null)[]>([]); /* the case itself */
   const railRef = useRef<HTMLDivElement>(null);
+  const glowRefs = useRef<(HTMLElement | null)[]>([]); /* light that swells with the music, one per case */
   const chromeRefs = useRef<(HTMLElement | null)[]>([]);
   const charRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
@@ -137,17 +141,22 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
     const s = st.current;
     const vw = stage.clientWidth;
     const vh = stage.clientHeight;
-    const cardW = railCardW(vw);
+    const cardW = railCardW(vw, vh);
+    const tall = isTall(vw, vh);
+    const railY = tall ? 0.262 : RAIL_Y;
     s.cardW = cardW;
     const geo = archiveGeo(vw, vh, N);
     s.geo = geo;
     /* cases are laid out at their largest size and only ever scaled down, so text and art stay crisp */
-    const caseW = Math.ceil(Math.max(cardW, ...geo.slots.map((sl) => sl.w)));
+    const caseW = Math.ceil(Math.max(cardW * (vw < 700 ? 1.55 : 1.22) * 1.15 /* open, and nearer */, ...geo.slots.map((sl) => sl.w)));
     const key = `${vw}x${vh}`;
     if (key !== s.geoKey) {
       s.geoKey = key;
       s.caseW = caseW;
       stage.style.setProperty("--card-w", `${cardW}px`);
+      stage.style.setProperty("--rail-y", `${railY * 100}%`);
+      stage.dataset.tall = String(tall);
+      stage.dataset.short = String(vh < 480); /* a phone on its side */
       stage.style.setProperty("--case-w", `${caseW}px`);
       const el = deckRef.current;
       if (el) {
@@ -173,9 +182,9 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
     const openScale = vw < 700 ? 1.55 : 1.22;
 
     const railScale = cardW / caseW;
-    const oy = RAIL_Y * vh;
+    const oy = railY * vh;
     /* an opened card rises clear of the deck bar, but never into the header */
-    const rise = Math.max(0, Math.min(vh * 0.075, oy - (84 + cardW * 0.571 * openScale * 1.15)));
+    const rise = Math.max(0, Math.min(vh * 0.075, oy - (84 + cardW * 0.571 * openScale * 1.15))) - (tall ? Math.max(0, 74 + cardW * 0.571 * openScale - oy) : 0);
 
     const R = cardW * 3.5;
     const ks = RELEASES.map((_, i) => wrap(i - rot));
@@ -266,13 +275,20 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
       el.style.visibility = opacity < 0.01 && (t > 0.5 || ak > 5) ? "hidden" : "";
       el.style.pointerEvents = opacity < 0.2 ? "none" : "";
       el.style.zIndex = isFlip && open > 0.01 ? "50" : "";
-      el.style.setProperty("--gx", `${(tilt.gx * 100).toFixed(1)}%`);
-      el.style.setProperty("--gy", `${(tilt.gy * 100).toFixed(1)}%`);
-      el.style.setProperty("--glare", tilt.g.toFixed(3));
+      el.style.willChange = isFlip && s.flip > 179.5 && Math.abs(s.flipV) < 2 ? "auto" : ""; /* open and still: redrawn at its larger size, so the list is sharp */
+      const sheen = `${(tilt.gx * 100).toFixed(1)}% ${(tilt.gy * 100).toFixed(1)}% ${tilt.g.toFixed(3)}`;
+      if (el.dataset.sheen !== sheen) {
+        el.dataset.sheen = sheen;
+        const [gx, gy, g] = sheen.split(" ");
+        el.style.setProperty("--gx", gx);
+        el.style.setProperty("--gy", gy);
+        el.style.setProperty("--glare", g);
+      }
       const flipDeg = mod(isFlip ? s.flip : 0, 360);
       box.dataset.side = flipDeg > 90 && flipDeg < 270 ? "back" : "front";
-      box.dataset.active = String(f < 0.3 && (intro.get() < 1 ? i === mod(s.sel, N) : ak < 0.5)); /* the glow stays put while the rail spins up */
+      box.dataset.active = String(f <= 0.5 && (f > 0.02 ? i === loaded : intro.get() < 1 ? i === mod(s.sel, N) : ak < 0.5)); /* the glow stays put while the rail spins up */
       el.dataset.featured = box.dataset.featured = String(featured);
+      el.dataset.active = box.dataset.active;
       if (i === loaded && deckRef.current) {
         deckRef.current.style.setProperty("--lx", `${(sl.x - sl.w / 2).toFixed(1)}px`);
         deckRef.current.style.setProperty("--ly", `${(sl.y - (sl.w * 1.142) / 2 - 30).toFixed(1)}px`);
@@ -282,16 +298,16 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
 
     /* character, deck bar and labels leave; the archive heading arrives */
     const chrome = 1 - smoothstep(0, 0.45, f);
-    for (const el of chromeRefs.current) {
+    for (const [i, el] of chromeRefs.current.entries()) {
       if (!el) continue;
-      el.style.opacity = chrome.toFixed(3);
+      el.style.opacity = (i === 2 && tall ? chrome * (1 - open) : chrome).toFixed(3); /* upright, the open tape needs the story's place */
       /* transform, not translate: Tailwind's centring classes own `translate` */
       el.style.transform = `translateY(${((1 - chrome) * 40).toFixed(1)}px)`;
       el.style.pointerEvents = chrome > 0.5 ? "" : "none";
     }
     if (charRef.current) {
       /* the artist never moves: only fades, back behind an open J-card and out before the row */
-      charRef.current.style.opacity = (chrome * (1 - 0.88 * open)).toFixed(3);
+      charRef.current.style.opacity = (chrome * (1 - open)).toFixed(3);
     }
     /* the viewpoint follows the mouse: the rail turns a little behind the artist, who stays put */
     if (railRef.current) {
@@ -513,7 +529,7 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
   }, [active]);
   useEffect(() => deck.setTone(active, track), [active, track]);
   useEffect(
-    () => onNowPlaying?.({ title: release.title, track: `${String(track + 1).padStart(2, "0")} ${current.name}` }),
+    () => onNowPlaying?.({ title: release.title, track: current.name }),
     [onNowPlaying, release.title, track, current.name],
   );
   useEffect(() => {
@@ -539,7 +555,7 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
     const stage = stageRef.current;
     if (!stage) return;
     if (!playing) {
-      stage.style.setProperty("--level", "0");
+      for (const el of glowRefs.current) if (el) el.style.opacity = "0";
       if (haloRef.current) haloRef.current.style.transform = "translate(-50%, -50%)";
       return;
     }
@@ -547,7 +563,8 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
     let smooth = 0;
     const loop = () => {
       smooth = lerp(smooth, deck.level(), 0.35);
-      stage.style.setProperty("--level", smooth.toFixed(3));
+      const glow = String(smooth.toFixed(3));
+      for (const el of glowRefs.current) if (el) el.style.opacity = glow;
       if (haloRef.current) haloRef.current.style.transform = `translate(-50%, -50%) scale(${(1 + smooth * 0.12).toFixed(3)})`;
       raf = requestAnimationFrame(loop);
     };
@@ -571,12 +588,12 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
       className="shelf-stage absolute inset-0 overflow-hidden"
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
-      style={{ ["--rail-y" as string]: `${RAIL_Y * 100}%`, background: "var(--vhs), radial-gradient(ellipse 70% 70% at 50% 46%, #170d08 0%, #080605 55%, #040404 100%)" }}
+      style={{ background: "var(--vhs), radial-gradient(ellipse 70% 70% at 50% 46%, #170d08 0%, #080605 55%, #040404 100%)" }}
     >
       {/* warm halo behind the centre card; breathes with the music */}
       <div
         ref={haloRef}
-        className="shelf-halo absolute left-1/2 top-[var(--rail-y)] w-[46vw] h-[52vh] rounded-full pointer-events-none"
+        className="shelf-halo absolute left-1/2 top-[var(--rail-y)] w-[max(56vw,460px)] h-[62vh] pointer-events-none"
         style={{ translate: "none", transform: "translate(-50%, -50%)" }}
       />
 
@@ -592,6 +609,13 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
               }}
               className="case-wrap"
             >
+            <span
+              ref={(el) => {
+                glowRefs.current[i] = el;
+              }}
+              className="case-beat"
+              aria-hidden
+            />
             <img className="case-tape" src="/shelf/tape.webp" alt="" draggable={false} aria-hidden />
             <div
               ref={(el) => {
@@ -625,6 +649,7 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
                   <JCard release={r} track={active === i ? track : 0} playing={playing && active === i} onTrack={playTrack} onClose={() => setOpenIdx(null)} />
                 )}
               </div>
+              <span className="case-shade" aria-hidden />
               <span className="case-glare" aria-hidden />
             </div>
             </div>
@@ -636,8 +661,6 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
         deckRef={deckRef}
         shown={row}
         release={release}
-        index={active}
-        count={N}
         track={track}
         elapsed={elapsed}
         playing={playing}
@@ -651,18 +674,17 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
       {/* floor glow under the rail */}
       <div
         ref={chrome(0)}
-        className="absolute left-1/2 -translate-x-1/2 w-[38vw] h-[7vh] rounded-full pointer-events-none"
-        style={{ top: "calc(var(--rail-y) + var(--card-w) * 0.64)", background: "radial-gradient(ellipse at center, rgba(255,106,22,.42), rgba(199,46,10,.2) 45%, transparent 72%)", filter: "blur(16px)" }}
+        className="absolute left-1/2 -translate-x-1/2 w-[44vw] h-[11vh] pointer-events-none"
+        style={{ top: "calc(var(--rail-y) + var(--card-w) * 0.64 - 2vh)", background: "radial-gradient(closest-side, rgba(255,106,22,.36), rgba(222,70,16,.21) 34%, rgba(199,46,10,.08) 66%, transparent)" }}
       />
 
       {/* glass deck bar */}
       <div
         ref={chrome(1)}
         inert={row}
-        className="deck-bar absolute left-1/2 -translate-x-1/2 w-[min(900px,90vw)] h-[72px] md:h-[80px] rounded-full flex items-center gap-4 md:gap-6 px-5 md:px-8"
-        style={{ top: "calc(var(--rail-y) + var(--card-w) * 0.575 + 7.5vh)" }}
+        className="deck-bar"
       >
-        <div className="flex items-center gap-5 md:gap-7">
+        <div className="deck-keys">
           <button className="deck-btn" aria-label="Previous release" onClick={() => stepTape(-1)}>
             <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="currentColor"><path d="M11 6v12L2.5 12zM21 6v12l-8.5-6z" /></svg>
           </button>
@@ -678,19 +700,17 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
           </button>
         </div>
         <span className="hidden md:block w-px h-[34px] bg-[#F2E5CF]/20" />
-        <div className="flex items-center gap-3 md:gap-4 min-w-0">
-          <div className="w-[44px] h-[44px] md:w-[52px] md:h-[52px] shrink-0 rounded-[3px] overflow-hidden shadow-[0_0_0_1px_rgba(242,229,207,.25)]" style={{ containerType: "inline-size" }}>
+        <div className="deck-now">
+          <div className="deck-cover">
             <ReleaseCover kind={release.cover} />
           </div>
           <div className="min-w-0">
-            <p className="text-[14px] md:text-[15px] font-semibold text-[#F2E5CF] truncate">{release.title}</p>
-            <p className="font-mono text-[9px] md:text-[10px] tracking-[0.14em] uppercase text-[#D9C9AE]/65 truncate mt-[3px]">
-              {String(track + 1).padStart(2, "0")} — {current.name}
-            </p>
+            <p className="deck-title">{release.title}</p>
+            <p className="small truncate">{current.name}</p>
           </div>
         </div>
         {/* counter sits by the title so the standing figure never covers it */}
-        <span className="hidden sm:block font-mono text-[11px] tracking-[0.12em] text-[#F2E5CF]/80 whitespace-nowrap">
+        <span className="small deck-time">
           {toTime(elapsed)} / {current.length}
         </span>
         <Spectrum playing={playing} className="hidden md:block w-[84px] h-[22px] shrink-0" />
@@ -731,23 +751,23 @@ export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, 
           head bowed at card height, feet on the floor below the player */}
       <div
         ref={charRef}
-        className="absolute w-0 pointer-events-none"
-        style={{ left: "calc(50% + var(--card-w) * 0.5)", top: "calc(40% - min(15vw, 290px) * 0.3)", bottom: "3.5%" }}
+        className="shelf-artist"
       >
         <Character className="h-full" />
       </div>
 
-      <p ref={chrome(2)} className="absolute left-5 md:left-12 bottom-8 font-mono text-[10px] leading-[1.7] tracking-[0.14em] uppercase text-[#D9C9AE]/60">
-        Archive_001
-        <br />
-        {String(N).padStart(2, "0")} releases
+      {/* the story so far */}
+      <div ref={chrome(2)} className="shelf-story">
+        <p className="voice">
+          Before this tape, there {N - 1 === 1 ? "was" : "were"} {numberWord(N - 1)} more.
+        </p>
+      </div>
+      <p ref={chrome(3)} className="shelf-hint small">
+        {openIdx === null ? "Pick one up" : "Choose a song"}
+        <b>
+          {active + 1} of {N}
+        </b>
       </p>
-      <p ref={chrome(3)} className="absolute right-5 md:right-14 bottom-8 font-mono text-[10px] leading-[1.7] tracking-[0.14em] uppercase text-[#D9C9AE]/60 text-right">
-        Click a card, or ← →
-        <br />
-        <span className="text-[#FF6A16]">{String(active + 1).padStart(2, "0")} / {String(N).padStart(2, "0")}</span>
-      </p>
-
     </div>
   );
 }

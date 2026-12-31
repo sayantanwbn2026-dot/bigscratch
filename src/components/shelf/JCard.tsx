@@ -18,8 +18,8 @@ export default function JCard({
   return (
     <div className="jcard" data-cursor="">
       <div className="jcard-top">
-        <span>J-Card</span>
         <span>{release.sub}</span>
+        <span>{release.tracks.length} songs</span>
       </div>
       <p className="jcard-title">{release.title}</p>
       <ol className="jcard-list">
@@ -36,7 +36,7 @@ export default function JCard({
               }}
               aria-label={`Play ${tr.name}`}
             >
-              <span className="n">{String(i + 1).padStart(2, "0")}</span>
+              <span className="n">{i + 1}</span>
               <span className="name">{tr.name}</span>
               {playing && i === track ? (
                 <span className="eq" aria-hidden>
@@ -60,7 +60,7 @@ export default function JCard({
           onClose();
         }}
       >
-        Close ✕
+        Close
       </button>
     </div>
   );

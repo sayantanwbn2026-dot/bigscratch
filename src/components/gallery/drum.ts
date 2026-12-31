@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Governor } from "../../system/quality";
 
 /* The zoetrope: pictures line the inside of a spinning steel drum. The side nearest the viewer
    is left open, so nothing crosses in front of the pictures, and the camera holds still.
@@ -17,6 +18,7 @@ const TOP = HI / 2;
 const SMEAR = [0.16, 0.42, 0.95, 1.9]; /* blur widths of the smeared copies, in cells */
 const FOV = 35;
 
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const HOME_LOOK = new THREE.Vector3(0, -0.64, -R);
 
 const QUAD_VERT = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
@@ -76,6 +78,7 @@ export class Drum {
     host.appendChild(this.canvas);
     gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = 1.2;
+    gl.debug.checkShaderErrors = import.meta.env.DEV; /* reading the log back stalls the page */
 
     /* strip: as sharp as the device can hold, but no more than the pictures have */
     const phone = Math.min(screen.width, screen.height) < 600;
@@ -120,14 +123,16 @@ export class Drum {
           uniform sampler2D uStrip, uS0, uS1, uS2, uS3;
           uniform float uRot, uSpeed, uDim; uniform vec3 uHeld; uniform vec2 uHover;
           vec3 toLin(vec3 c){ return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
-          vec3 stripAt(float cell, float v, float blur){
+          vec3 sharp(float cell, float v){ return toLin(texture2D(uStrip, vec2(cell / ${this.n.toFixed(1)}, v)).rgb); }
+          /* only the two copies either side of this much blur are read; none at all while the drum is still */
+          vec3 smeared(float cell, float v, float blur){
             vec2 p = vec2(cell / ${this.n.toFixed(1)}, v);
-            vec3 c = texture2D(uStrip, p).rgb;
-            c = mix(c, texture2D(uS0, p).rgb, clamp(blur / ${SMEAR[0]}, 0., 1.));
-            c = mix(c, texture2D(uS1, p).rgb, clamp((blur - ${SMEAR[0]}) / ${(SMEAR[1] - SMEAR[0]).toFixed(3)}, 0., 1.));
-            c = mix(c, texture2D(uS2, p).rgb, clamp((blur - ${SMEAR[1]}) / ${(SMEAR[2] - SMEAR[1]).toFixed(3)}, 0., 1.));
-            c = mix(c, texture2D(uS3, p).rgb, clamp((blur - ${SMEAR[2]}) / ${(SMEAR[3] - SMEAR[2]).toFixed(3)}, 0., 1.));
-            return toLin(c);
+            vec3 a; vec3 b; float k;
+            if (blur < ${SMEAR[0]}) { a = textureLod(uStrip, p, .8).rgb; b = textureLod(uS0, p, 0.).rgb; k = blur / ${SMEAR[0]}; }
+            else if (blur < ${SMEAR[1]}) { a = textureLod(uS0, p, 0.).rgb; b = textureLod(uS1, p, 0.).rgb; k = (blur - ${SMEAR[0]}) / ${(SMEAR[1] - SMEAR[0]).toFixed(3)}; }
+            else if (blur < ${SMEAR[2]}) { a = textureLod(uS1, p, 0.).rgb; b = textureLod(uS2, p, 0.).rgb; k = (blur - ${SMEAR[1]}) / ${(SMEAR[2] - SMEAR[1]).toFixed(3)}; }
+            else { a = textureLod(uS2, p, 0.).rgb; b = textureLod(uS3, p, 0.).rgb; k = min(1., (blur - ${SMEAR[2]}) / ${(SMEAR[3] - SMEAR[2]).toFixed(3)}); }
+            return toLin(mix(a, b, k));
           }
           vec3 pictureColor;`,
         )
@@ -136,10 +141,13 @@ export class Drum {
           /* glsl */ `{
             float x = (.5 - vUv.x) * ${AROUND.toFixed(1)}; /* cells from the back of the drum */
             float d = abs(x);
-            vec3 moving = stripAt(x + uRot + .5, vUv.y, uSpeed * (.16 + d * .2));
-            vec3 frozen = mix(stripAt(x + uHeld.x + .5, vUv.y, 0.), stripAt(x + uHeld.y + .5, vUv.y, 0.), uHeld.z);
-            float gate = smoothstep(.15, .6, uSpeed) * (1. - smoothstep(.485, .515, d));
-            pictureColor = mix(moving, frozen, gate);
+            if (uSpeed < .001) pictureColor = sharp(x + uRot + .5, vUv.y);
+            else {
+              pictureColor = smeared(x + uRot + .5, vUv.y, uSpeed * (.16 + d * .2));
+              vec3 frozen = sharp(x + uHeld.y + .5, vUv.y);
+              if (uHeld.z < 1.) frozen = mix(sharp(x + uHeld.x + .5, vUv.y), frozen, uHeld.z);
+              pictureColor = mix(pictureColor, frozen, smoothstep(.15, .6, uSpeed) * (1. - smoothstep(.485, .515, d)));
+            }
             float touched = 1. - smoothstep(.47, .5, abs(x - uHover.x));
             pictureColor *= 1. + touched * uHover.y * .55;
             pictureColor *= 1. - uDim * .955 * smoothstep(.46, .5, d);
@@ -207,12 +215,14 @@ export class Drum {
   }
 
   /** decode off the main thread and pack one picture per frame, so loading never stalls the page */
-  async load(urls: string[]) {
-    const images = urls.map(async (u) => createImageBitmap(await (await fetch(u)).blob(), { imageOrientation: "flipY" }));
+  async load(urls: string[], calm: () => Promise<void>) {
+    const files = urls.map(async (u) => (await fetch(u)).blob());
     const { width, height } = this.strip;
-    for (let i = 0; i < images.length; i++) {
-      const bmp = await images[i].catch(() => null); /* a missing photo leaves its frame dark */
-      await new Promise(requestAnimationFrame);
+    this.gl.compileAsync(this.scene, this.cam).catch(() => {}); /* built in the background while the pictures load */
+    for (let i = 0; i < files.length; i++) {
+      /* a missing photo leaves its frame dark */
+      const bmp = await files[i].then((b) => createImageBitmap(b, { imageOrientation: "flipY" })).catch(() => null);
+      await calm();
       if (this.dead) return;
       if (!bmp) continue;
       const tex = new THREE.Texture(bmp);
@@ -224,22 +234,28 @@ export class Drum {
       this.strip.viewport.set(x0, 0, x1 - x0, height);
       this.strip.scissor.set(x0, 0, x1 - x0, height);
       this.strip.scissorTest = true;
+      /* the smaller copies are made with the first picture (which reserves them) and the last, not twelve times */
+      this.strip.texture.generateMipmaps = i === 0 || i === files.length - 1;
       this.pass(this.strip, PLACE, { src: { value: tex }, aspect: { value: bmp.width / bmp.height } });
       tex.dispose();
       bmp.close();
     }
     for (let i = 0; i < SMEAR.length; i++) {
-      await new Promise(requestAnimationFrame);
+      await calm();
       if (this.dead) return;
       const from = i ? this.smears[i - 1] : this.strip;
       this.pass(this.smears[i], BLUR, { src: { value: from.texture }, width: { value: SMEAR[i] / this.n } });
     }
-    this.gl.compile(this.scene, this.cam);
   }
 
   /* ---------------- view ---------------- */
+  private governor = new Governor([1, 0.88, 0.78], (k) => {
+    this.sharp = k;
+    this.gl.setPixelRatio(Math.min(devicePixelRatio, 1.75) * k);
+  });
+  private sharp = 1;
   resize(w: number, h: number) {
-    this.gl.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    this.gl.setPixelRatio(Math.min(devicePixelRatio, 1.75) * this.sharp);
     this.gl.setSize(w, h);
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
@@ -247,7 +263,9 @@ export class Drum {
 
   private eye = new THREE.Vector3();
   private look = new THREE.Vector3();
+  private near = new THREE.Vector3();
   render(s: DrumState) {
+    if (s.speed > 0) this.governor.tick(performance.now());
     const u = this.uniforms;
     u.uRot.value = s.rot % this.n;
     u.uSpeed.value = s.speed;
@@ -259,8 +277,11 @@ export class Drum {
     const see = 2 * Math.tan((FOV * Math.PI) / 360);
     const dist = Math.max((HI * PIC.h) / (0.8 * see), (CELL_W * PIC.w) / (0.88 * see * this.cam.aspect));
     const o = s.open;
-    this.eye.set(0, 4.1, 9.3).lerp(new THREE.Vector3(0, 0.16, dist - R), o);
-    this.look.copy(HOME_LOOK).lerp(new THREE.Vector3(0, 0.16, -R), o);
+    /* on an upright phone the camera stands closer, so the picture fills the width */
+    const tall = clamp01((0.95 - this.cam.aspect) / 0.35);
+    const lift = tall * 0.075 * see * dist; /* opened, it also sits higher, clear of its title */
+    this.eye.set(0, 4.1 - tall * 0.5, 9.3 - tall * 3.5).lerp(this.near.set(0, 0.16 - lift, dist - R), o);
+    this.look.copy(HOME_LOOK).setY(HOME_LOOK.y - tall * 0.25).lerp(this.near.set(0, 0.16 - lift, -R), o);
     this.cam.position.copy(this.eye);
     this.cam.lookAt(this.look);
 

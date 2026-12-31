@@ -19,8 +19,10 @@ export class Ribbon {
   length = 1;
   awake = false;
 
-  /** take the resting shape from an SVG path */
-  shape(path: SVGPathElement) {
+  /** take the resting shape from SVG path data */
+  shape(d: string) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
     this.length = path.getTotalLength();
     this.base = Array.from({ length: M }, (_, i) => {
       const p = path.getPointAtLength((this.length * i) / (M - 1));
@@ -94,16 +96,24 @@ export class Ribbon {
     return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
   }
 
-  /** smooth SVG path through the current points */
-  path() {
+  /** highest and lowest the tape hangs */
+  get span(): [number, number] {
+    return [Math.min(...this.base.map((p) => p.y)), Math.max(...this.base.map((p) => p.y))];
+  }
+
+  /** trace the first part (0..1) of the tape through its current points */
+  trace(ctx: CanvasRenderingContext2D, part: number) {
+    const q = Math.min(1, part) * (M - 1);
+    const last = Math.min(M - 1, Math.floor(q));
     let p = this.pt(0);
-    let d = `M${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-    for (let i = 1; i < M - 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    for (let i = 1; i < last; i++) {
       p = this.pt(i);
       const n = this.pt(i + 1);
-      d += `Q${p.x.toFixed(1)} ${p.y.toFixed(1)} ${((p.x + n.x) / 2).toFixed(1)} ${((p.y + n.y) / 2).toFixed(1)}`;
+      ctx.quadraticCurveTo(p.x, p.y, (p.x + n.x) / 2, (p.y + n.y) / 2);
     }
-    p = this.pt(M - 1);
-    return `${d}L${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+    p = this.at(part);
+    ctx.lineTo(p.x, p.y);
   }
 }

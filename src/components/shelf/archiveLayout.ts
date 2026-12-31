@@ -1,7 +1,6 @@
 /* Geometry of the archive (where the cards land after the rail). Stage pixels.
 
-     ARC—001 · 07 releases                              ///  click a tape to load it
-     THE ARCHIVE.
+     THE ARCHIVE.                     Side by side, they read like a diary.
      [01] [02] [03] [04] [▲05] [06] [07]      ← one row; the loaded tape sits raised
      ╭ cover · title · tracklist · transport ───────────────────────────╮
      ╰──────────────────────────────────────────────────────────────────╯
@@ -32,30 +31,35 @@ export const CASE_H = 1.142;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function archiveGeo(vw: number, vh: number, total: number): ArchiveGeo {
-  const wide = vw >= 900;
+  const short = vh < 480; /* a phone on its side */
+  const wide = vw >= 900 || (short && vw >= 560);
   const n = Math.min(total, wide ? MAX_WIDE : (vw >= 600 ? 4 : 3) * MAX_ROWS);
-  const L = wide ? Math.max(48, vw * 0.058) : 20;
+  const L = wide ? Math.max(48, vw * 0.058) : vw >= 768 ? 48 : 20;
   const rowW = vw - 2 * L;
-  const top = vw >= 768 ? 92 : 76;
+  const top = short ? 58 : vw >= 768 ? 96 : 74;
 
-  const title = clamp(Math.min(vw * 0.049, vh * 0.105), 40, 96);
-  const headH = 40 + title;
-  const barH = wide ? clamp(vh * 0.18, 112, 150) : clamp(vh * 0.17, 100, 128);
+  const title = wide ? clamp(Math.min(vw * 0.062, vh * 0.135), 34, 122) : clamp(Math.min(vw * 0.15, vh * 0.085), 40, 84);
+  const headH = title + (wide ? 10 : 36);
+  const barH = short ? 76 : wide ? clamp(vh * 0.18, 112, 150) : 122;
   const barY = vh - barH - clamp(vh * 0.045, 16, 40);
-  const raise = clamp(vh * 0.032, 14, 28);
+  const raise = wide && !short ? clamp(vh * 0.032, 8, 28) : 0;
 
-  const cols = wide ? n : vw >= 600 ? 4 : 3;
-  const rows = Math.ceil(n / cols);
   const minGap = wide ? Math.max(16, vw * 0.0125) : 12;
 
   const areaTop = top + headH + raise + 16;
   const areaBottom = barY - clamp(vh * 0.04, 18, 36);
-  const byWidth = (rowW - (cols - 1) * minGap) / cols;
-  const byHeight = (areaBottom - areaTop - (rows - 1) * minGap) / rows / CASE_H;
-  const cw = Math.max(60, Math.min(byWidth, byHeight, 260));
+  /* narrow screens try a few grids and keep the one with the biggest tapes */
+  const fit = (cols: number) => {
+    const rows = Math.ceil(n / cols);
+    const byWidth = (rowW - (cols - 1) * minGap) / cols;
+    const byHeight = (areaBottom - areaTop - (rows - 1) * minGap) / rows / CASE_H;
+    return { cols, rows, w: Math.min(byWidth, byHeight, 260) };
+  };
+  const { cols, rows, w } = (wide ? [n] : [2, 3, 4, 5].filter((c) => c <= n)).map(fit).reduce((a, b) => (b.w > a.w + 1 ? b : a));
+  const cw = Math.max(44, w);
   const ch = cw * CASE_H;
   /* cards spread across the full width, so the row lines up with the bar's edges */
-  const gap = cols > 1 ? (rowW - cols * cw) / (cols - 1) : 0;
+  const gap = cols > 1 ? Math.min((rowW - cols * cw) / (cols - 1), wide ? 1e4 : 30) : 0;
   const vGap = Math.min(gap, minGap * 1.5);
 
   const blockH = rows * ch + (rows - 1) * vGap;

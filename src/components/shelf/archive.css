@@ -1,17 +1,14 @@
 /* Archive (ArchiveDeck.tsx): the row of tapes with a glass detail bar. Dark, like the rest of the site. */
 
 /* ---------------- tapes in the row ---------------- */
-/* the loaded tape glows like the rail's centre card; the others sit back a little until hovered */
-.shelf-stage[data-mode="row"] .case[data-featured="true"] {
-  border-color: rgba(255, 140, 80, calc(.6 + var(--level, 0) * .4));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 0 0 1px rgba(255, 75, 18, .25), 0 40px 90px rgba(0, 0, 0, .65),
-    0 0 calc(110px + var(--level, 0) * 120px) rgba(255, 75, 18, calc(.3 + var(--level, 0) * .35));
-}
-.shelf-stage[data-mode="row"] .case:not([data-featured="true"]) { filter: brightness(.8) saturate(.9); transition: filter .3s, border-color .3s, box-shadow .3s; }
-.shelf-stage[data-mode="row"] .case:not([data-featured="true"]):hover { filter: none; border-color: rgba(242, 229, 207, .45); }
+/* the loaded tape keeps the rail's glow (.case[data-active], shelf.css); the others sit back a little until hovered */
+.case-shade { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: rgba(5, 4, 3, .3); opacity: 0; transition: opacity .35s; will-change: opacity; }
+.shelf-stage[data-mode="row"] .case:not([data-featured="true"]) .case-shade { opacity: 1; }
+.shelf-stage[data-mode="row"] .case:not([data-featured="true"]):hover .case-shade { opacity: 0; }
+.shelf-stage[data-mode="row"] .case:not([data-featured="true"]):hover { border-color: rgba(242, 229, 207, .45); }
 
 /* ---------------- chrome ---------------- */
-.adeck { position: absolute; inset: 0; opacity: 0; pointer-events: none; color: var(--cream); }
+.adeck { position: absolute; inset: 0; opacity: 0; will-change: opacity; pointer-events: none; color: var(--cream); }
 .adeck[data-wide="false"] .wide-only { display: none; }
 .adeck .hit { pointer-events: none; }
 .adeck[data-on="true"] .hit { pointer-events: auto; }
@@ -19,37 +16,28 @@
 /* everything eases up into place once the tapes have landed */
 .adeck .rise { opacity: 0; }
 .adeck[data-on="true"] .rise { animation: deckRise .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--d, 0) * 80ms); }
-@keyframes deckRise { from { opacity: 0; transform: translateY(16px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
-
-.adeck-mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: rgba(217, 201, 174, .7); }
-.adeck-dim { color: rgba(217, 201, 174, .55); }
-.adeck-tag { padding: 3px 8px; border: 1.5px solid rgba(242, 229, 207, .7); font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 11px; letter-spacing: .16em; }
+@keyframes deckRise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 
 .adeck-head { position: absolute; left: var(--hx); top: var(--hy); width: var(--hw); height: var(--hh); }
-.adeck-line { display: flex; align-items: center; gap: 14px; }
 .adeck-title {
-  margin-top: 14px; font-family: 'Anton', sans-serif; font-weight: 400; font-style: italic; text-transform: uppercase;
-  font-size: var(--tsize, 88px); line-height: 1; letter-spacing: -.005em; transform: skewX(-6deg); transform-origin: left;
+  font-family: var(--display); font-weight: 400; font-style: italic; text-transform: uppercase;
+  font-size: var(--tsize, 88px); line-height: 1; letter-spacing: -.005em; transform: skewX(-6deg); transform-origin: left; white-space: nowrap;
 }
-.adeck-title span { color: var(--orange); }
-.adeck-hint { position: absolute; right: 0; bottom: calc(var(--tsize, 88px) * .3); display: flex; align-items: center; gap: 12px; }
-.adeck-hint-text { animation: hintIn .4s cubic-bezier(.2, 1, .3, 1) both; }
-.adeck-hint-text[data-on="true"] { color: var(--hot); }
+/* the sentence hangs off the title's baseline, at the far edge of the row */
+.adeck-story { position: absolute; right: 0; bottom: calc(var(--tsize, 88px) * .16); text-align: right; font-size: clamp(20px, 1.55vw, 28px); }
+.adeck-hint { margin-top: 8px; animation: hintIn .4s cubic-bezier(.2, 1, .3, 1) both; }
+.adeck-hint[data-on="true"] { color: var(--hot); }
 @keyframes hintIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
-.adeck-haz {
-  width: 58px; height: 13px; background: repeating-linear-gradient(-45deg, var(--hot) 0 6px, transparent 6px 12px);
-  background-size: 16.97px 16.97px; animation: hazMarch 1.2s linear infinite;
-}
-@keyframes hazMarch { to { background-position: 16.97px 0; } }
+.adeck[data-wide="false"] .adeck-story { position: static; margin-top: 10px; text-align: left; font-size: clamp(17px, 4.7vw, 22px); }
 
 .adeck-loaded {
   position: absolute; left: 0; top: 0; transform: translate3d(var(--lx, 0px), var(--ly, 0px), 0);
   padding: 4px 9px; background: var(--hot); color: #0b0908; white-space: nowrap;
-  font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+  font-weight: 600; font-size: 12px;
   box-shadow: 0 0 22px rgba(255, 75, 18, .45);
 }
 .adeck[data-on="true"] .adeck-loaded { animation-name: tagIn; }
-@keyframes tagIn { from { opacity: 0; filter: blur(4px); } to { opacity: 1; filter: none; } }
+@keyframes tagIn { from { opacity: 0; } to { opacity: 1; } }
 
 /* detail bar */
 .adeck-bar {
@@ -63,8 +51,9 @@
 @keyframes barSwap { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .adeck-thumb { width: calc(var(--bh) * .64); aspect-ratio: 1; flex: none; border-radius: 3px; overflow: hidden; container-type: inline-size; box-shadow: 0 0 0 1px rgba(242, 229, 207, .22), 0 12px 30px rgba(0, 0, 0, .5); }
 .adeck-id { width: clamp(180px, 19cqw, 320px); flex: none; min-width: 0; }
-.adeck-id .adeck-mono { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.adeck-rel { margin: 6px 0; font-family: 'Anton', sans-serif; font-weight: 400; text-transform: uppercase; font-size: clamp(26px, calc(var(--bh) * .3), 46px); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adeck-id .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adeck-len { margin-left: 1.1em; color: rgba(217, 201, 174, .55); }
+.adeck-rel { margin: 0 0 6px; font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: clamp(26px, calc(var(--bh) * .3), 46px); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .adeck-tracks { flex: 1; min-width: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; column-gap: 30px; align-content: center; }
 .adeck-tracks button {
@@ -76,7 +65,7 @@
 .adeck-tracks button:hover::after { transform: scaleX(1); transform-origin: left; }
 .adeck-tracks button:hover { padding-left: 14px; }
 .adeck-tracks button[data-on="true"] { color: var(--orange); }
-.adeck-tracks .n, .adeck-tracks .len { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .1em; opacity: .55; flex: none; }
+.adeck-tracks .n, .adeck-tracks .len { font-size: 13px; font-variant-numeric: tabular-nums; opacity: .6; flex: none; }
 .adeck-tracks button[data-on="true"] .n, .adeck-tracks button[data-on="true"] .len { opacity: 1; }
 .adeck-tracks .name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adeck-tracks .eq { display: flex; gap: 2px; align-items: center; height: 12px; }
@@ -89,20 +78,37 @@
 .adeck-transport .deck-btn svg { width: 18px; height: 18px; }
 .adeck-play {
   width: 58px; height: 58px; flex: none; border-radius: 50%; border: 1.5px solid var(--hot); display: grid; place-items: center; color: var(--cream);
-  box-shadow: 0 0 calc(24px + var(--level, 0) * 30px) rgba(255, 75, 18, .45); transition: transform .35s cubic-bezier(.2, 1.6, .4, 1), background .25s, translate .6s cubic-bezier(.2, 1.3, .3, 1); cursor: pointer;
+  box-shadow: 0 0 28px rgba(255, 75, 18, .45); transition: transform .35s cubic-bezier(.2, 1.6, .4, 1), background .25s, translate .6s cubic-bezier(.2, 1.3, .3, 1); cursor: pointer;
 }
 .adeck-play:hover { transform: scale(1.06); background: rgba(255, 75, 18, .14); }
 .adeck-play:active { transform: scale(.94); }
 .adeck-play svg { width: 18px; height: 18px; }
-.adeck-time { font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: .1em; white-space: nowrap; color: rgba(242, 229, 207, .85); }
+.adeck-time { white-space: nowrap; color: rgba(242, 229, 207, .85); }
 /* the bar sheds parts as it narrows instead of overlapping them */
 @container (max-width: 1200px) {
   .adeck-tracks { display: none; }
   .adeck-id { flex: 1; width: auto; }
   .adeck-transport { flex: none; width: clamp(260px, 46cqw, 460px); }
 }
-@container (max-width: 640px) { .adeck-id { width: auto; flex: 1; } .adeck-time { display: none; } }
-@container (max-width: 460px) { .adeck-scrub { display: none; } .adeck-thumb { display: none; } }
+/* phones: the title gets its own line, the controls sit under it */
+@container (max-width: 640px) {
+  .adeck-bar-in { flex-wrap: wrap; align-content: center; gap: 14px 18px; padding: 0 18px; }
+  .adeck-thumb { display: none; }
+  .adeck-id { flex: 1 0 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+  .adeck-rel { margin: 0; font-size: 28px; line-height: 1.12; }
+  .adeck-id .small { flex: none; } .adeck-len { display: none; }
+  .adeck[data-wide="false"] .adeck-transport { flex: 1 0 100%; width: 100%; gap: clamp(12px, 4cqw, 20px); }
+  .adeck-play { width: 48px; height: 48px; order: -1; }
+  .adeck-transport .deck-btn svg { width: 22px; height: 22px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .adeck[data-on="true"] .rise, .adeck-bar-in, .adeck-haz { animation: none !important; opacity: 1; }
+  .adeck[data-on="true"] .rise, .adeck-bar-in { animation: none !important; opacity: 1; }
+}
+/* a phone on its side: one row, and only the essentials around it */
+@media (max-height: 520px) {
+  .adeck-loaded, .adeck-hint { display: none; }
+  .adeck-story { font-size: 17px; }
+  .adeck-play { width: 46px; height: 46px; }
+  .adeck-thumb { width: 46px; height: 46px; }
+  .adeck-rel { font-size: 26px; margin-bottom: 2px; }
 }

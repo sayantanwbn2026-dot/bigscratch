@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useScroll } from "framer-motion";
 import { deck } from "../../audio/deck";
 import { pointer } from "../../system/pointer";
-import { reducedMotion } from "../../system/smoothScroll";
+import { reducedMotion, velocity } from "../../system/smoothScroll";
 import { Drum } from "./drum";
 import { GALLERY_SVH, PICTURES, STOPS, stopPicture } from "./pictures";
 import "./gallery.css";
@@ -14,7 +14,8 @@ import "./gallery.css";
 
 const N = PICTURES.length;
 const ARRIVE = 5; /* pictures that rush past as the section slides in */
-const pad = (n: number) => String(n).padStart(2, "0");
+/* the story, one line per stop */
+const LINES = ["This is what it looked like.", "Between the songs.", "And that is the end of side A."];
 const mod = (x: number, n: number) => ((x % n) + n) % n;
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -30,13 +31,13 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
   const capRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
-  const [end, setEnd] = useState(false);
+  const [stop, setStop] = useState(0);
   const [side, setSide] = useState<number | null>(null); /* picture under the mouse, in places from the back */
   const [broken, setBroken] = useState(false); /* no WebGL: show the picture on its own */
   const { scrollYProgress: entry } = useScroll({ target: sectionRef, offset: ["start end", "start start"] });
   const { scrollYProgress: pinned } = useScroll({ target: sectionRef, offset: ["start start", "end end"] });
 
-  const st = useRef({ hand: 0, rot: 0, last: 0, speed: 0, from: 0, to: 0, mix: 1, open: 0, wantOpen: false, side: null as number | null, hover: 0, hoverAt: 0, active: 0, end: false, drawn: 0, key: "" });
+  const st = useRef({ hand: 0, rot: 0, last: 0, speed: 0, from: 0, to: 0, mix: 1, open: 0, wantOpen: false, side: null as number | null, hover: 0, hoverAt: 0, active: 0, stop: 0, drawn: 0, key: "" });
   const drumRef = useRef<Drum | null>(null);
 
   const show = useCallback((on: boolean) => {
@@ -90,10 +91,10 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
         s.active = idx;
         setActive(idx);
       }
-      const atEnd = p > STOPS - 1.12;
-      if (atEnd !== s.end) {
-        s.end = atEnd;
-        setEnd(atEnd);
+      const stop = Math.round(p);
+      if (stop !== s.stop) {
+        s.stop = stop;
+        setStop(stop);
       }
 
       /* scrolling away closes an opened picture */
@@ -154,17 +155,22 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
     ro.observe(stageRef.current!);
     /* let the entrance finish before the pictures start to load */
     let idle = 0;
+    /* work goes in the gaps between glides, unless the gallery is about to be on screen */
+    const calm = async () => {
+      do await new Promise(requestAnimationFrame);
+      while (velocity.get() && sectionRef.current && sectionRef.current.getBoundingClientRect().top > window.innerHeight * 1.6);
+    };
     const begin = () => {
       window.clearTimeout(idle);
       io.disconnect();
-      void drum.load(PICTURES.map((p) => p.src)).then(() => {
+      void drum.load(PICTURES.map((p) => p.src), calm).then(() => {
         drumRef.current = drum;
         hostRef.current?.setAttribute("data-lit", "true");
         s.key = "";
         frame(performance.now()); /* one unseen frame warms the GPU */
       });
     };
-    const io = new IntersectionObserver(([en]) => en.isIntersecting && begin(), { rootMargin: "300% 0px" });
+    const io = new IntersectionObserver(([en]) => en.isIntersecting && begin(), { rootMargin: "150% 0px" });
     io.observe(sectionRef.current!);
     idle = window.setTimeout(begin, 2600);
 
@@ -238,8 +244,8 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
         <div className="gallery-veil" />
 
         <div ref={capRef} className="gallery-cap">
-          <p>
-            Gallery — <b key={active}>{pad(active + 1)}</b> / {pad(N)}
+          <p className="voice" key={`s${stop}`}>
+            {LINES[stop]}
           </p>
           <h2 key={`t${active}`} aria-live="polite">
             <span>{pic.title}</span>
@@ -247,9 +253,12 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
         </div>
 
         <div className="gallery-tools">
-          <button className="gallery-rewind" data-on={end} inert={!end} onClick={onRewind}>
+          <button className="gallery-rewind" data-on={stop === STOPS - 1} inert={stop !== STOPS - 1} onClick={onRewind}>
             Rewind to the start
           </button>
+          <span className="small gallery-count">
+            {active + 1} of {N}
+          </span>
           {([-1, 1] as const).map((d) => (
             <button key={d} className="deck-btn" aria-label={d < 0 ? "Previous picture" : "Next picture"} onClick={() => turn(d)}>
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
