@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.vercel/
+.env*
+*.log
+.DS_Store
+Thumbs.db
+
+# local only: editor / agent settings, design mockups, script previews
+.claude/
+design/
+scripts/.*.png
+__pycache__/

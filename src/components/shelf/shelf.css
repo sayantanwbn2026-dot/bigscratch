@@ -1,0 +1,177 @@
+/* Tape Shelf: clear-plastic release cases and their artwork. */
+
+/* a zero-size anchor moved in 3D; the case and the tape behind it hang off its centre */
+.case-wrap { position: absolute; left: 0; top: 0; transform-style: preserve-3d; will-change: transform, opacity; }
+/* the cassette stored in the case: in the archive row it rises out when the case is touched */
+.case-tape {
+  position: absolute; width: calc(var(--case-w) * .9); max-width: none; left: calc(var(--case-w) * -.45); top: calc(var(--case-w) * -.5); pointer-events: none; user-select: none;
+  visibility: hidden; transform: translateY(0) rotate(0deg); filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)) brightness(.9); transition: transform .5s cubic-bezier(.3,0,.2,1), visibility 0s .5s;
+}
+.shelf-stage[data-mode="row"] .case-wrap:not([data-featured="true"]):hover .case-tape,
+.shelf-stage[data-mode="row"] .case-wrap:not([data-featured="true"]):has(.case:focus-visible) .case-tape {
+  visibility: visible; transform: translateY(-46%) rotate(-1.6deg); transition: transform .6s cubic-bezier(.2,1.5,.35,1), visibility 0s;
+}
+/* artwork sits deeper than the glass: it drifts against the tilt */
+.case-art { display: block; overflow: hidden; border-radius: 3px; }
+.case-art .rc { transform: scale(calc(1 + var(--glare, 0) * .07)) translate(calc((50% - var(--gx, 50%)) * .06), calc((50% - var(--gy, 50%)) * .06)); }
+
+.case {
+  /* laid out at --case-w (the largest size any slot needs) and scaled down from there, so it stays crisp */
+  position: absolute; left: calc(var(--case-w) / -2); top: calc(var(--case-w) * -0.575);
+  width: var(--case-w); padding: 3.8% 3.8% 0; border-radius: calc(var(--case-w) * .03); overflow: hidden; cursor: pointer;
+  container-type: inline-size; text-align: center; color: var(--cream);
+  background: linear-gradient(160deg, rgba(255,220,190,.13), rgba(242,229,207,.035) 45%, rgba(255,106,22,.06));
+  border: 1px solid rgba(242,229,207,.24);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 40px 80px rgba(0,0,0,.6);
+  transition: border-color .15s, box-shadow .15s;
+}
+.case::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(120deg, rgba(255,255,255,.16) 0%, transparent 28%, transparent 70%, rgba(255,255,255,.05) 100%);
+}
+/* the centre card glows, and pulses with the music (--level, 0..1) */
+.case[data-active="true"] {
+  border-color: rgba(255,140,80,calc(.6 + var(--level, 0) * .4));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 1px rgba(255,75,18,.25), 0 40px 90px rgba(0,0,0,.65),
+    0 0 calc(120px + var(--level, 0) * 140px) rgba(255,75,18,calc(.3 + var(--level, 0) * .4));
+}
+.case:focus-visible { outline: 2px solid var(--hot); outline-offset: 4px; }
+
+/* front shows the artwork; the back (J-card) is mirrored so it reads correctly once the case turns 180° */
+.case-front { display: block; }
+.case-back { position: absolute; inset: 0; transform: scaleX(-1); visibility: hidden; }
+.case[data-side="back"] .case-front { visibility: hidden; }
+.case[data-side="back"] .case-back { visibility: visible; }
+
+/* holographic glare: a specular hotspot under the cursor + a foil sheen that slides with it */
+.case-glare {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
+  opacity: var(--glare, 0); mix-blend-mode: screen;
+  background:
+    radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,.42), rgba(255,240,225,.12) 22%, transparent 46%),
+    linear-gradient(115deg, transparent 18%, rgba(255,120,60,.22) 36%, rgba(168,50,103,.18) 48%, rgba(110,190,255,.16) 60%, rgba(255,230,180,.14) 70%, transparent 84%);
+  background-size: 100% 100%, 240% 240%;
+  background-position: center, calc(100% - var(--gx, 50%)) calc(100% - var(--gy, 50%));
+}
+.case[data-side="back"] .case-glare { opacity: calc(var(--glare, 0) * .35); }
+
+/* J-card tracklist (back of the case) */
+.jcard {
+  position: absolute; inset: 3.8%; border-radius: 3px; padding: 6cqw 6cqw 5cqw; display: flex; flex-direction: column;
+  color: #0b0908; background: linear-gradient(180deg, #f5ead6, #e8dac1); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+}
+.jcard::before { content: ""; position: absolute; inset: 0; opacity: .45; border-radius: inherit; pointer-events: none;
+  background-image: radial-gradient(rgba(60,40,20,.25) .6px, transparent .8px); background-size: 4px 4px; }
+.jcard-top { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 3.2cqw; letter-spacing: .14em; text-transform: uppercase; color: rgba(11,9,8,.55); }
+.jcard-title { margin-top: 3cqw; font-family: 'Anton', sans-serif; font-style: italic; font-size: 11cqw; line-height: .95; transform: skewX(-6deg); transform-origin: left; text-transform: uppercase; }
+.jcard-list { list-style: none; margin-top: 4cqw; border-top: 1.5px solid #0b0908; flex: 1; overflow: hidden; }
+.jcard-list button { position: relative; width: 100%; display: flex; align-items: center; gap: 3cqw; padding: 2.6cqw 1.5cqw; text-align: left;
+  border-bottom: 1px solid rgba(11,9,8,.16); font-size: 4.6cqw; font-weight: 600; color: #0b0908; cursor: pointer; transition: background .2s, color .2s; }
+.jcard-list button:hover:not([data-on="true"]) { background: rgba(11,9,8,.07); }
+.jcard-list .name { transition: transform .35s cubic-bezier(.2,1,.3,1); }
+.jcard-list button:hover .name { transform: translateX(1.4cqw); }
+.jcard-list button[data-on="true"] { background: #0b0908; color: var(--cream); }
+.jcard-list .n { font-family: 'JetBrains Mono', monospace; font-size: 3.2cqw; color: rgba(11,9,8,.5); width: 5cqw; flex: none; }
+.jcard-list .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jcard-list .len { font-family: 'JetBrains Mono', monospace; font-size: 3.2cqw; color: rgba(11,9,8,.55); }
+.jcard-list button[data-on="true"] .n, .jcard-list button[data-on="true"] .len { color: var(--hot); }
+.jcard-list .eq { display: flex; gap: .7cqw; align-items: center; height: 4cqw; }
+.jcard-list .eq i { width: .9cqw; height: 100%; background: var(--hot); transform-origin: center; animation: eqBar 1s ease-in-out infinite; }
+.jcard-list .eq i:nth-child(2) { animation-delay: .18s; } .jcard-list .eq i:nth-child(3) { animation-delay: .36s; }
+.jcard-close { margin-top: 3cqw; align-self: flex-end; font-family: 'JetBrains Mono', monospace; font-size: 3.2cqw; letter-spacing: .14em; text-transform: uppercase; color: #b0340c; cursor: pointer; }
+
+/* stage: horizontal swipes belong to the rail, vertical ones scroll the page */
+.shelf-stage { touch-action: pan-y; }
+.shelf-halo { background: radial-gradient(ellipse at center, rgba(255,75,18,.3), rgba(168,50,103,.08) 45%, transparent 70%); filter: blur(30px); }
+
+/* caption strip under the artwork: title centred both ways */
+.case-cap { display: flex; align-items: center; justify-content: center; height: 18cqw; padding: 0 3cqw; }
+.case-cap b { font-size: 7.4cqw; font-weight: 600; letter-spacing: .01em; line-height: 1; white-space: nowrap; }
+
+/* artwork */
+.rc { position: relative; width: 100%; aspect-ratio: 1; border-radius: 3px; overflow: hidden; display: block; }
+.rc::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(135deg, rgba(255,255,255,.14), transparent 35%); }
+.rc-t { position: absolute; left: 9%; bottom: 8%; z-index: 2; font-family: 'Anton', sans-serif; line-height: .9; text-transform: uppercase; text-align: left; }
+.rc-k { position: absolute; left: 9%; top: 8%; z-index: 2; font-family: 'JetBrains Mono', monospace; font-size: 3.4cqw; letter-spacing: .2em; text-transform: uppercase; }
+
+.rc-bigscratch { background: #0b0908 url(/shelf/cover-face.webp) 27% 30% / 265% auto no-repeat; }
+.rc-night { background: #0b0908 url(/shelf/cover-back.webp) 24% 46% / 230% auto no-repeat; }
+.rc-night::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,75,18,.25), rgba(5,5,5,.15) 40%, rgba(5,5,5,.8)); }
+.rc-portrait { background: #050505 url(/shelf/cover-portrait.webp) 50% 28% / cover no-repeat; }
+.rc-portrait::before { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, #ff6a16, #c72e0a); mix-blend-mode: multiply; }
+.rc-unreleased { background: var(--orange); }
+.rc-unreleased::before { content: ""; position: absolute; inset: 0;
+  background: radial-gradient(circle, rgba(5,5,5,.9) 32%, transparent 34%) 0 0 / 3.4cqw 3.4cqw;
+  -webkit-mask: linear-gradient(200deg, transparent 15%, #000 85%); mask: linear-gradient(200deg, transparent 15%, #000 85%); }
+.rc-live { background: var(--cream); }
+.rc-wave { position: absolute; left: 9%; right: 9%; top: 40%; height: 18%;
+  background: repeating-linear-gradient(90deg, #0b0908 0 .8cqw, transparent .8cqw 2.2cqw);
+  -webkit-mask: radial-gradient(ellipse 50% 100% at 50% 50%, #000 40%, transparent 72%); mask: radial-gradient(ellipse 50% 100% at 50% 50%, #000 40%, transparent 72%); }
+.rc-signal { background:
+  repeating-radial-gradient(circle at 72% 58%, rgba(255,106,22,.85) 0 .7cqw, transparent .7cqw 3.2cqw),
+  radial-gradient(circle at 72% 58%, #2a120a, #0b0908 70%); }
+.rc-signal::before { content: ""; position: absolute; inset: 0; background: linear-gradient(200deg, transparent 30%, rgba(5,5,5,.85) 85%); }
+.rc-bloom { background: #F2E5CF url(/shelf/cover-portrait.webp) 50% 26% / cover no-repeat; }
+.rc-bloom::before { content: ""; position: absolute; inset: 0; background: linear-gradient(170deg, #ff8a3d, #f2e5cf 75%); mix-blend-mode: screen; }
+
+/* glass deck bar */
+.deck-bar {
+  background: linear-gradient(180deg, rgba(242,229,207,.09), rgba(242,229,207,.03));
+  border: 1px solid rgba(242,229,207,.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.4), 0 30px 60px rgba(0,0,0,.55);
+}
+.deck-btn { color: var(--cream); cursor: pointer; padding: 8px; margin: -8px; transition: color .25s, transform .35s cubic-bezier(.2,1.6,.4,1), translate .6s cubic-bezier(.2,1.3,.3,1); }
+.deck-btn:hover, .deck-btn[data-on="true"] { color: var(--hot); }
+.deck-btn:hover { transform: scale(1.16); }
+.deck-btn:active { transform: scale(.9); }
+
+/* ---------------- the artist (Character.tsx) ---------------- */
+.artist {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 495 / 1401;
+  transform: translateX(-50%);
+}
+.artist img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+}
+/* warm light pooled on the floor around the feet, so the shadows have something to fall on */
+.artist-pool {
+  position: absolute;
+  left: 50%;
+  bottom: -9%;
+  width: 520%;
+  height: 26%;
+  transform: translateX(-42%);
+  background: radial-gradient(closest-side, rgba(255, 128, 60, 0.2), rgba(255, 106, 22, 0.08) 48%, rgba(255, 106, 22, 0) 100%);
+  filter: blur(6px);
+}
+/* the silhouette laid back across the floor, away from the light (front-left) */
+.artist-cast {
+  transform-origin: 50% 99.6%;
+  transform: scaleY(0.2) skewX(-38deg);
+  filter: brightness(0) blur(5px);
+  opacity: 0.62;
+  -webkit-mask-image: linear-gradient(to top, #000 10%, rgba(0, 0, 0, 0.55) 55%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 10%, rgba(0, 0, 0, 0.55) 55%, transparent 100%);
+}
+/* occlusion where the shoes meet the floor: a tight dark core inside a softer spread */
+.artist-contact {
+  position: absolute;
+  left: -14%;
+  right: -10%;
+  bottom: -2.2%;
+  height: 4.6%;
+  background:
+    radial-gradient(closest-side at 32% 55%, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0) 100%) 0 0 / 55% 100% no-repeat,
+    radial-gradient(closest-side at 70% 55%, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0) 100%) 100% 0 / 55% 100% no-repeat,
+    radial-gradient(closest-side, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 100%);
+}
+.artist-body {
+  filter: drop-shadow(0 0 22px rgba(0, 0, 0, 0.35));
+}

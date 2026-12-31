@@ -1,0 +1,108 @@
+/* Archive (ArchiveDeck.tsx): the row of tapes with a glass detail bar. Dark, like the rest of the site. */
+
+/* ---------------- tapes in the row ---------------- */
+/* the loaded tape glows like the rail's centre card; the others sit back a little until hovered */
+.shelf-stage[data-mode="row"] .case[data-featured="true"] {
+  border-color: rgba(255, 140, 80, calc(.6 + var(--level, 0) * .4));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 0 0 1px rgba(255, 75, 18, .25), 0 40px 90px rgba(0, 0, 0, .65),
+    0 0 calc(110px + var(--level, 0) * 120px) rgba(255, 75, 18, calc(.3 + var(--level, 0) * .35));
+}
+.shelf-stage[data-mode="row"] .case:not([data-featured="true"]) { filter: brightness(.8) saturate(.9); transition: filter .3s, border-color .3s, box-shadow .3s; }
+.shelf-stage[data-mode="row"] .case:not([data-featured="true"]):hover { filter: none; border-color: rgba(242, 229, 207, .45); }
+
+/* ---------------- chrome ---------------- */
+.adeck { position: absolute; inset: 0; opacity: 0; pointer-events: none; color: var(--cream); }
+.adeck[data-wide="false"] .wide-only { display: none; }
+.adeck .hit { pointer-events: none; }
+.adeck[data-on="true"] .hit { pointer-events: auto; }
+
+/* everything eases up into place once the tapes have landed */
+.adeck .rise { opacity: 0; }
+.adeck[data-on="true"] .rise { animation: deckRise .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--d, 0) * 80ms); }
+@keyframes deckRise { from { opacity: 0; transform: translateY(16px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+
+.adeck-mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: rgba(217, 201, 174, .7); }
+.adeck-dim { color: rgba(217, 201, 174, .55); }
+.adeck-tag { padding: 3px 8px; border: 1.5px solid rgba(242, 229, 207, .7); font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 11px; letter-spacing: .16em; }
+
+.adeck-head { position: absolute; left: var(--hx); top: var(--hy); width: var(--hw); height: var(--hh); }
+.adeck-line { display: flex; align-items: center; gap: 14px; }
+.adeck-title {
+  margin-top: 14px; font-family: 'Anton', sans-serif; font-weight: 400; font-style: italic; text-transform: uppercase;
+  font-size: var(--tsize, 88px); line-height: 1; letter-spacing: -.005em; transform: skewX(-6deg); transform-origin: left;
+}
+.adeck-title span { color: var(--orange); }
+.adeck-hint { position: absolute; right: 0; bottom: calc(var(--tsize, 88px) * .3); display: flex; align-items: center; gap: 12px; }
+.adeck-hint-text { animation: hintIn .4s cubic-bezier(.2, 1, .3, 1) both; }
+.adeck-hint-text[data-on="true"] { color: var(--hot); }
+@keyframes hintIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+.adeck-haz {
+  width: 58px; height: 13px; background: repeating-linear-gradient(-45deg, var(--hot) 0 6px, transparent 6px 12px);
+  background-size: 16.97px 16.97px; animation: hazMarch 1.2s linear infinite;
+}
+@keyframes hazMarch { to { background-position: 16.97px 0; } }
+
+.adeck-loaded {
+  position: absolute; left: 0; top: 0; transform: translate3d(var(--lx, 0px), var(--ly, 0px), 0);
+  padding: 4px 9px; background: var(--hot); color: #0b0908; white-space: nowrap;
+  font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+  box-shadow: 0 0 22px rgba(255, 75, 18, .45);
+}
+.adeck[data-on="true"] .adeck-loaded { animation-name: tagIn; }
+@keyframes tagIn { from { opacity: 0; filter: blur(4px); } to { opacity: 1; filter: none; } }
+
+/* detail bar */
+.adeck-bar {
+  position: absolute; left: var(--bx); top: var(--by); width: var(--bw); height: var(--bh); border-radius: 8px; overflow: hidden;
+  container-type: inline-size;
+  background: linear-gradient(180deg, rgba(242, 229, 207, .08), rgba(242, 229, 207, .03));
+  border: 1px solid rgba(242, 229, 207, .2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -1px 0 rgba(0, 0, 0, .4), 0 30px 60px rgba(0, 0, 0, .5);
+}
+.adeck-bar-in { height: 100%; display: flex; align-items: center; gap: clamp(18px, 2vw, 36px); padding: 0 clamp(18px, 2vw, 36px); animation: barSwap .45s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes barSwap { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.adeck-thumb { width: calc(var(--bh) * .64); aspect-ratio: 1; flex: none; border-radius: 3px; overflow: hidden; container-type: inline-size; box-shadow: 0 0 0 1px rgba(242, 229, 207, .22), 0 12px 30px rgba(0, 0, 0, .5); }
+.adeck-id { width: clamp(180px, 19cqw, 320px); flex: none; min-width: 0; }
+.adeck-id .adeck-mono { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adeck-rel { margin: 6px 0; font-family: 'Anton', sans-serif; font-weight: 400; text-transform: uppercase; font-size: clamp(26px, calc(var(--bh) * .3), 46px); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.adeck-tracks { flex: 1; min-width: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; column-gap: 30px; align-content: center; }
+.adeck-tracks button {
+  width: 100%; display: flex; align-items: center; gap: 14px; height: clamp(26px, calc(var(--bh) * .22), 34px); padding: 0 6px; text-align: left;
+  position: relative; border-bottom: 1px solid rgba(242, 229, 207, .12); color: var(--cream); cursor: pointer; transition: color .2s, padding .45s cubic-bezier(.2, 1, .3, 1);
+}
+/* the rule under a touched track draws across in orange */
+.adeck-tracks button::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--hot); transform: scaleX(0); transform-origin: right; transition: transform .5s cubic-bezier(.2, 1, .3, 1); }
+.adeck-tracks button:hover::after { transform: scaleX(1); transform-origin: left; }
+.adeck-tracks button:hover { padding-left: 14px; }
+.adeck-tracks button[data-on="true"] { color: var(--orange); }
+.adeck-tracks .n, .adeck-tracks .len { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: .1em; opacity: .55; flex: none; }
+.adeck-tracks button[data-on="true"] .n, .adeck-tracks button[data-on="true"] .len { opacity: 1; }
+.adeck-tracks .name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adeck-tracks .eq { display: flex; gap: 2px; align-items: center; height: 12px; }
+.adeck-tracks .eq i { width: 3px; height: 100%; background: var(--hot); transform-origin: center; animation: eqBar 1s ease-in-out infinite; }
+.adeck-tracks .eq i:nth-child(2) { animation-delay: .18s; }
+.adeck-tracks .eq i:nth-child(3) { animation-delay: .36s; }
+
+.adeck-transport { width: clamp(280px, 25cqw, 420px); flex: none; display: flex; align-items: center; gap: 18px; }
+.adeck[data-wide="false"] .adeck-transport { flex: 1; width: auto; }
+.adeck-transport .deck-btn svg { width: 18px; height: 18px; }
+.adeck-play {
+  width: 58px; height: 58px; flex: none; border-radius: 50%; border: 1.5px solid var(--hot); display: grid; place-items: center; color: var(--cream);
+  box-shadow: 0 0 calc(24px + var(--level, 0) * 30px) rgba(255, 75, 18, .45); transition: transform .35s cubic-bezier(.2, 1.6, .4, 1), background .25s, translate .6s cubic-bezier(.2, 1.3, .3, 1); cursor: pointer;
+}
+.adeck-play:hover { transform: scale(1.06); background: rgba(255, 75, 18, .14); }
+.adeck-play:active { transform: scale(.94); }
+.adeck-play svg { width: 18px; height: 18px; }
+.adeck-time { font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: .1em; white-space: nowrap; color: rgba(242, 229, 207, .85); }
+/* the bar sheds parts as it narrows instead of overlapping them */
+@container (max-width: 1200px) {
+  .adeck-tracks { display: none; }
+  .adeck-id { flex: 1; width: auto; }
+  .adeck-transport { flex: none; width: clamp(260px, 46cqw, 460px); }
+}
+@container (max-width: 640px) { .adeck-id { width: auto; flex: 1; } .adeck-time { display: none; } }
+@container (max-width: 460px) { .adeck-scrub { display: none; } .adeck-thumb { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .adeck[data-on="true"] .rise, .adeck-bar-in, .adeck-haz { animation: none !important; opacity: 1; }
+}
