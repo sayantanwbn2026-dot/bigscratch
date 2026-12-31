@@ -80,6 +80,59 @@
 @keyframes abWord { from { opacity: 0; translate: 0 .7em; filter: blur(4px); } to { opacity: 1; translate: 0 0; filter: none; } }
 @keyframes abTick { from { opacity: 0; translate: 0 -60%; } to { opacity: 1; translate: 0 0; } }
 
+/* ---------------- the truss light ----------------
+   The lamp is out of frame at (--bx, --by), pointing along --ba and opening --bs to each side;
+   AboutSection works these out from where the artist stands. A conic gradient from the lamp is
+   the cone, so its edges stay true at any size; the smoke drifts inside it. */
+.beam {
+  --x: calc(var(--bx) - var(--bl));
+  position: absolute; inset: 0 0 0 var(--bl); pointer-events: none; mix-blend-mode: screen; opacity: 0;
+  transform-origin: var(--x) var(--by); will-change: transform, opacity;
+  background:
+    radial-gradient(circle at var(--x) var(--by), rgba(255, 240, 212, .8), rgba(255, 214, 158, .16) calc(var(--bd) * .1), transparent calc(var(--bd) * .24)),
+    conic-gradient(from calc(var(--ba) - var(--bs) * 2.4) at var(--x) var(--by),
+      transparent 0, rgba(255, 178, 104, .05) calc(var(--bs) * 1.15), rgba(255, 182, 106, .21) calc(var(--bs) * 1.42),
+      rgba(255, 201, 132, .46) calc(var(--bs) * 1.75), rgba(255, 222, 168, .74) calc(var(--bs) * 2.4),
+      rgba(255, 201, 132, .46) calc(var(--bs) * 3.05), rgba(255, 182, 106, .21) calc(var(--bs) * 3.38),
+      rgba(255, 178, 104, .05) calc(var(--bs) * 3.65), transparent calc(var(--bs) * 4.8));
+  --fade: radial-gradient(circle at var(--x) var(--by), #000, rgba(0, 0, 0, .86) calc(var(--bd) * .35), rgba(0, 0, 0, .5) calc(var(--bd) * .8), rgba(0, 0, 0, .3) calc(var(--bd) * 1.1));
+  --floor: linear-gradient(#000 calc(var(--bfloor) - var(--baw) * .5), transparent calc(var(--bfloor) + var(--baw) * .06));
+  -webkit-mask: var(--fade), var(--floor); -webkit-mask-composite: source-in;
+  mask: var(--fade), var(--floor); mask-composite: intersect;
+}
+.beam i {
+  position: absolute; inset: 0; overflow: hidden;
+  --cone: conic-gradient(from calc(var(--ba) - var(--bs) * 1.15) at var(--x) var(--by), transparent 0, #000 calc(var(--bs) * .6), #000 calc(var(--bs) * 1.7), transparent calc(var(--bs) * 2.3));
+  -webkit-mask: var(--cone); mask: var(--cone);
+}
+.beam i::before {
+  content: ""; position: absolute; inset: 0 -660px 0 0; background: url(/about/haze.webp) 0 0 / 640px; opacity: .3;
+  animation: beamHaze 38s linear infinite; will-change: transform;
+}
+@keyframes beamHaze { to { transform: translate3d(-640px, 0, 0); } }
+
+/* where it lands */
+.beam-pool {
+  position: absolute; left: var(--bpool); top: var(--bfloor); width: calc(var(--baw) * 2.7); height: calc(var(--baw) * .46);
+  translate: -46% -58%; rotate: -1.5deg; pointer-events: none; mix-blend-mode: screen; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255, 224, 178, .5), rgba(255, 196, 132, .3) 45%, rgba(255, 140, 70, .08) 78%, transparent);
+}
+
+/* the artist under it: the far side falls into the dark, the shadow is thrown away from the lamp */
+.artist-under .artist-body { transition: filter .5s; }
+.about-stage[data-struck="true"] .artist-contact { left: -6%; right: 9%; }
+.artist-lit { mix-blend-mode: screen; opacity: 0; }
+.artist-under .artist-cast { transition: opacity .5s; }
+.about-stage[data-struck="true"] .artist-body { filter: brightness(.6) saturate(.94) drop-shadow(0 0 22px rgba(0, 0, 0, .35)); }
+.about-stage[data-struck="true"] .artist-cast { transform: scaleY(.15) skewX(34deg); opacity: .85; }
+
+.about-stage[data-struck="true"] .beam { opacity: 1; animation: beamStrike .9s linear; }
+.about-stage[data-struck="true"] .beam-near { opacity: .2; animation-name: beamStrikeNear; }
+.about-stage[data-struck="true"] :is(.beam-pool, .artist-lit) { opacity: 1; animation: beamStrike .9s linear; }
+/* a discharge lamp catching: a blink, then it climbs */
+@keyframes beamStrike { 0% { opacity: 0; } 6% { opacity: .55; } 12% { opacity: .12; } 34% { opacity: .3; } 100% { opacity: 1; } }
+@keyframes beamStrikeNear { 0% { opacity: 0; } 6% { opacity: .11; } 12% { opacity: .02; } 34% { opacity: .06; } 100% { opacity: .2; } }
+
 /* ---------------- artist + scroll meter ---------------- */
 .about-artist { position: absolute; left: 87%; top: 15%; bottom: 3.5%; width: 0; pointer-events: none; will-change: transform, opacity; }
 .about-scroll { pointer-events: none; position: absolute; left: clamp(20px, 5vw, 96px); bottom: 30px; display: flex; align-items: center; gap: 12px; }
@@ -91,5 +144,6 @@
   .about-artist { left: 82%; top: 38%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ab-top b, .ab-text span { animation: none; }
+  .ab-top b, .ab-text span, .beam i::before { animation: none; }
+  .about-stage[data-struck="true"] :is(.beam, .beam-pool, .artist-lit) { animation: none; }
 }

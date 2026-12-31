@@ -21,6 +21,9 @@ import "./about.css";
    p     (0..1)  the pinned part: ribbon finishes drawing, then the chapters step by
    after that the gallery slides over, and this stage sinks back behind it
 
+   A truss light hangs out of frame, high on the right. It strikes when the section lands:
+   a beam through haze, the artist's right side, a pool on the floor and a shadow thrown left.
+
    Under the mouse: the reel can be scratched (sweep across it and it follows,
    with the playing tape bending along), the lamp swings round so the highlights
    travel over the grooves, the ribbon can be plucked like a string, and the
@@ -60,6 +63,7 @@ export default function AboutSection({ playing, onHear, away }: Props) {
   const copyRef = useRef<HTMLDivElement>(null);
   const artistRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLElement>(null);
+  const beamRefs = useRef<(HTMLDivElement | null)[]>([]);
   const shadeRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
@@ -96,6 +100,27 @@ export default function AboutSection({ playing, onHear, away }: Props) {
       pathRef.current!.setAttribute("d", d);
       ribbon.shape(pathRef.current!);
       trace();
+      /* the truss light: aimed at the artist's right shoulder side, from above the frame */
+      const el = artistRef.current!;
+      const ah = el.offsetHeight;
+      const aw = (ah * 495) / 1401;
+      const aimX = el.offsetLeft + aw * 0.28;
+      const aimY = el.offsetTop + ah * 0.45;
+      const fromY = h * -0.05;
+      const slope = 0.33;
+      const fromX = aimX + slope * (aimY - fromY);
+      const feet = el.offsetTop + ah;
+      const reach = Math.hypot(fromX - aimX, feet - fromY);
+      const set = (k: string, v: string) => stage.style.setProperty(k, v);
+      set("--bx", `${fromX.toFixed(1)}px`);
+      set("--by", `${fromY.toFixed(1)}px`);
+      set("--bl", `${Math.max(0, fromX - reach * 0.7).toFixed(1)}px`); /* nothing to draw left of here */
+      set("--ba", `${(180 + (Math.atan(slope) * 180) / Math.PI).toFixed(2)}deg`);
+      set("--bs", `${((Math.atan((aw * 0.6) / reach) * 180) / Math.PI).toFixed(2)}deg`);
+      set("--bd", `${reach.toFixed(1)}px`);
+      set("--bfloor", `${feet.toFixed(1)}px`);
+      set("--bpool", `${(aimX - slope * (feet - aimY)).toFixed(1)}px`);
+      set("--baw", `${aw.toFixed(1)}px`);
       const tapeW = Math.max(26, h * 0.067);
       stage.style.setProperty("--tape-w", `${tapeW}px`);
       geo.current = { w, h, R, cx, cy, tapeW };
@@ -225,6 +250,10 @@ export default function AboutSection({ playing, onHear, away }: Props) {
       artistRef.current.style.opacity = a.toFixed(3);
       artistRef.current.style.transform = `translate3d(${((1 - a) * 60 - sp.sx * 44).toFixed(1)}px, ${(sp.sy * -8).toFixed(1)}px, 0)`;
     }
+    /* the lamp strikes once the stage has landed, and hangs a little loose under the mouse */
+    const struck = String(e > 0.9);
+    if (stageRef.current!.dataset.struck !== struck) stageRef.current!.dataset.struck = struck;
+    for (const el of beamRefs.current) if (el) el.style.transform = `rotate(${(sp.sx * 1.1).toFixed(3)}deg)`;
     if (barRef.current) barRef.current.style.transform = `scaleX(${clamp(p).toFixed(4)})`;
   };
 
@@ -269,6 +298,17 @@ export default function AboutSection({ playing, onHear, away }: Props) {
           <path className="t-sheen" />
           <path className="t-run" />
         </svg>
+
+        <div
+          ref={(el) => {
+            beamRefs.current[0] = el;
+          }}
+          className="beam"
+          aria-hidden
+        >
+          <i />
+        </div>
+        <div className="beam-pool" aria-hidden />
 
         <div ref={reelRef} className="reel" data-cursor="Scratch" aria-hidden>
           <img ref={discRef} src="/about/reel.webp" alt="" draggable={false} decoding="async" />
@@ -336,8 +376,16 @@ export default function AboutSection({ playing, onHear, away }: Props) {
         </div>
 
         <div ref={artistRef} className="about-artist">
-          <Character className="h-full" />
+          <Character className="h-full" lit />
         </div>
+        {/* the haze between the artist and us */}
+        <div
+          ref={(el) => {
+            beamRefs.current[1] = el;
+          }}
+          className="beam beam-near"
+          aria-hidden
+        />
 
         <div className="about-scroll">
           <span className="about-mono">Scroll — the reel turns</span>
