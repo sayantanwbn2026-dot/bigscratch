@@ -3,21 +3,22 @@ import { motion, animate, useMotionTemplate, useMotionValue, useMotionValueEvent
 import { deck } from "./audio/deck";
 import CassetteScene from "./components/CassetteScene";
 import Ticker, { TICKER_H } from "./components/Ticker";
-import ShelfSection from "./components/shelf/ShelfSection";
+import ShelfSection, { type ShelfHandle } from "./components/shelf/ShelfSection";
 import AboutSection from "./components/about/AboutSection";
+import GallerySection from "./components/gallery/GallerySection";
 import { RELEASES } from "./components/shelf/releases";
 import Cursor from "./system/Cursor";
 import Header, { type NavTarget } from "./system/Header";
 import ChapterRail from "./system/ChapterRail";
 import Loader from "./system/Loader";
-import { ACTS, SCENE_SVH, locate, releaseY, sectionY, type SectionId } from "./system/journey";
+import { ACTS, SCENE_SVH, locate, sectionY, type SectionId } from "./system/journey";
 import { jumpToY, lockScroll, reducedMotion, scrollToY, startSmoothScroll, velocity } from "./system/smoothScroll";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const LIVE = RELEASES.findIndex((r) => r.id === "live-archive");
 
 /** where each header link leads */
-const navY = (to: NavTarget) => (to === "work" ? sectionY("archive") : to === "music" ? releaseY(0) : to === "live" ? releaseY(LIVE) : to === "about" ? sectionY("about") : 0);
+const navY = (to: NavTarget) => (to === "work" ? sectionY("archive") : to === "music" || to === "live" ? sectionY("shelf") : to === "about" || to === "gallery" ? sectionY(to) : 0);
 
 function ListenCTA({ playing, onToggle }: { playing: boolean; onToggle: () => void }) {
   return (
@@ -65,12 +66,11 @@ export default function App() {
 
   /* One pinned scene, three acts over the scroll:
      hero  — hubs turn, cassette faces the camera, camera flies through the right hub
-     shelf — the release rail (revealed through the hub) spins card by card
+     shelf — the release rail (revealed through the hub); browsed by click and arrow keys
      row   — the cards leave the rail and line up side by side */
   const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end end"] });
   const sceneP = scrollYProgress;
   const heroP = useTransform(sceneP, [0, ACTS.hero], [0, 1]);
-  const shelfP = useTransform(sceneP, [ACTS.hero, ACTS.shelf], [0, 1]);
   const rowP = useTransform(sceneP, [ACTS.shelf, ACTS.row], [0, 1]);
   /* About slides over this scene, which sinks back behind it */
   const coverScale = useTransform(sceneP, [ACTS.cover, 1], [1, 0.93]);
@@ -125,18 +125,21 @@ export default function App() {
   useMotionValueEvent(heroP, "change", checkHeroDone);
   useMotionValueEvent(portalR, "change", checkHeroDone);
 
-  const seekRelease = useCallback((i: number, onDone?: () => void) => scrollToY(releaseY(i), onDone), []);
+  const shelfRef = useRef<ShelfHandle>(null);
   const goSection = useCallback((id: SectionId) => scrollToY(sectionY(id)), []);
   const onNav = useCallback((to: NavTarget) => {
+    if (to === "live") shelfRef.current?.pick(LIVE);
     scrollToY(navY(to));
     history.replaceState(null, "", to === "top" ? location.pathname : `#${to}`);
   }, []);
 
-  /* the page holds still until the loader clears; a #work / #music / #live / #about link then opens there */
+  /* the page holds still until the loader clears; a #work / #music / #live / #about / #gallery link then opens there */
   useEffect(() => startSmoothScroll(), []);
   useEffect(() => lockScroll(!ready), [ready]);
   const onLoaded = useCallback(() => {
-    const y = navY(location.hash.slice(1) as NavTarget);
+    const to = location.hash.slice(1) as NavTarget;
+    if (to === "live") shelfRef.current?.pick(LIVE);
+    const y = navY(to);
     if (y) jumpToY(y);
     setReady(true);
     if (reducedMotion()) power.set(1);
@@ -196,10 +199,10 @@ export default function App() {
           style={ready ? { opacity: shelfOpacity, clipPath: shelfClip, pointerEvents: shelfEvents } : { opacity: 1, clipPath: "none", pointerEvents: "none" }}
           className="absolute inset-0 z-0"
           aria-label="Releases"
-          inert={!shelfLive || section === "about"}
+          inert={!shelfLive || section === "about" || section === "gallery"}
         >
           <motion.div style={{ scale: shelfScale, willChange: shelfHint }} className="absolute inset-0">
-            <ShelfSection shelf={shelfP} flat={rowP} intro={intro} playing={playing} onTogglePlay={togglePlay} onSeek={seekRelease} onNowPlaying={setNowPlaying} />
+            <ShelfSection ref={shelfRef} flat={rowP} intro={intro} playing={playing} onTogglePlay={togglePlay} onNowPlaying={setNowPlaying} />
           </motion.div>
         </motion.section>
 
@@ -271,7 +274,15 @@ export default function App() {
         <motion.div className="absolute inset-0 z-[50] bg-black pointer-events-none" style={{ opacity: coverShade }} aria-hidden />
       </motion.div>
       </section>
-      <AboutSection playing={playing} onHear={(title) => seekRelease(RELEASES.findIndex((r) => r.title === title))} onRewind={() => scrollToY(0)} />
+      <AboutSection
+        playing={playing}
+        away={section === "gallery"}
+        onHear={(title) => {
+          shelfRef.current?.pick(RELEASES.findIndex((r) => r.title === title));
+          goSection("shelf");
+        }}
+      />
+      <GallerySection ready={ready} here={section === "gallery"} onRewind={() => scrollToY(0)} />
     </div>
   );
 }

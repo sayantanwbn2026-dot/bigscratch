@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent, Ref } from "react";
 import { useMotionValueEvent, type MotionValue } from "framer-motion";
 import ReleaseCover from "./ReleaseCover";
 import Character from "./Character";
@@ -17,7 +17,8 @@ import "./archive.css";
 
 /* Tape Shelf. Releases sit evenly spaced on a curved rail that wraps around
    the viewer.
-   - scroll (`shelf` 0..1) spins it card by card; springs make it elastic
+   - it is browsed in place: click a card, ← →, or the player's skip buttons. The page scroll
+     never steps through it, so any number of releases is one scroll to pass
    - `intro` (0..1) spins the rail up out of the hub fly-through
    - `flat` (0..1) lifts the cards off the rail into the archive row, left to
      right one after another, above a detail bar for the loaded tape
@@ -37,6 +38,8 @@ const RAIL_Y = 0.34;
 const railCardW = (vw: number) => clamp(vw * 0.12, 150, 232);
 /* stiffness / damping; damping ratio c / (2·√k) ≈ 0.5–0.7 overshoots a little and settles */
 const SPRING = { rot: { k: 150, c: 12 }, flat: { k: 90, c: 12 }, flip: { k: 110, c: 15 }, hover: { k: 210, c: 17 } };
+/* a long spin winds at this many cards per second at most */
+const WIND = 13;
 /* share of the landing over which the cards set off, first to last */
 const STAGGER = 0.34;
 
@@ -52,13 +55,6 @@ const mod = (x: number, n: number) => ((x % n) + n) % n;
 /* signed distance (in cards) from the centre of the rail, wrapping around */
 const wrap = (k: number) => mod(k + N / 2, N) - N / 2;
 
-/** rail position in cards for a given shelf progress; index i is centred at p = i / (N - 1) */
-export function railPosition(p: number) {
-  const raw = clamp(p) * (N - 1);
-  const i = Math.min(Math.floor(raw), N - 2);
-  return i + easeInOut(clamp((raw - i - 0.22) / 0.56));
-}
-
 const toTime = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const toSeconds = (t: string) => {
   const [m, s] = t.split(":").map(Number);
@@ -71,19 +67,22 @@ const flatTilt = (): Tilt => ({ rx: 0, ry: 0, gx: 0.5, gy: 0.5, g: 0 });
 const SLOT_SPRING = { k: 150, c: 19 };
 type SlotState = { x: number; y: number; w: number; vx: number; vy: number; vw: number };
 
+export type ShelfHandle = {
+  /** bring release i to the middle, wherever the page is */
+  pick: (i: number) => void;
+};
+
 type Props = {
-  shelf: MotionValue<number>;
+  ref?: Ref<ShelfHandle>;
   flat: MotionValue<number>;
   intro: MotionValue<number>;
   playing: boolean;
   onTogglePlay: () => void;
-  /** scroll so release i sits in the middle; onDone fires when the glide lands */
-  onSeek: (index: number, onDone?: () => void) => void;
   /** tells the site-wide ticker which tape and track are loaded */
   onNowPlaying?: (now: { title: string; track: string }) => void;
 };
 
-export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay, onSeek, onNowPlaying }: Props) {
+export default function ShelfSection({ ref, flat, intro, playing, onTogglePlay, onNowPlaying }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]); /* moved in 3D */
   const caseRefs = useRef<(HTMLDivElement | null)[]>([]); /* the case itself */
@@ -110,12 +109,16 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
   const hoverRef = useRef<number | null>(null);
 
   const st = useRef({
+    /* the rail, in cards: sel = the chosen position (unwrapped, so it always turns the short way),
+       goal = where it has wound to, rot = the elastic position drawn, away = arrival offset */
+    sel: 0, goal: 0, away: 0,
     rot: 0, rotV: 0, flat: 0, flatV: 0, flip: 0, flipV: 0, flipCard: 0,
     raf: 0, last: 0, cardW: 240, dt: 0,
     /* row: the loaded tape (raised) and an animated slot per card */
     loaded: null as number | null,
     slotOf: [] as number[],
     slotC: [] as SlotState[],
+    seenC: RELEASES.map(() => 1), /* cards past the ends of a long row fade out */
     slotMoving: false,
     geo: null as ArchiveGeo | null,
     geoKey: "",
@@ -180,10 +183,14 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
     /* while the cards are on the rail, the row takes their left-to-right order (so none crosses
        another on the way down) and the centred tape is the one loaded; both freeze once they leave */
     if (s.loaded === null || s.flat < 0.02) {
-      s.loaded = mod(Math.round(rot), N);
-      [...RELEASES.keys()].sort((a, b) => ks[a] - ks[b]).forEach((rel, slot) => (s.slotOf[rel] = slot));
+      s.loaded = mod(s.sel, N);
+      const kSel = (i: number) => wrap(i - s.sel);
+      [...RELEASES.keys()].sort((a, b) => kSel(a) - kSel(b)).forEach((rel, slot) => (s.slotOf[rel] = slot));
     }
     const loaded = s.loaded;
+    /* a long catalogue shows a window of the row that keeps the loaded tape in view */
+    const shown = geo.slots.length;
+    const first = clamp(s.slotOf[loaded] - Math.floor(shown / 2), 0, N - shown);
     const springing = s.flat > 0.97 && s.dt > 0;
     s.slotMoving = false;
     const row = f > 0.5;
@@ -210,7 +217,13 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
       if (!isFlip) railOpacity *= 1 - 0.72 * open;
 
       /* the card's slot in the row (the loaded tape lifted out of it), sprung so loads glide */
-      const base = geo.slots[s.slotOf[i]];
+      const slot = s.slotOf[i] - first;
+      const inRow = slot >= 0 && slot < shown;
+      const end = geo.slots[clamp(slot, 0, shown - 1)];
+      const base = inRow ? end : { ...end, x: end.x + Math.sign(slot) * end.w * 0.8 };
+      const seen = inRow ? 1 : 0;
+      s.seenC[i] = springing ? s.seenC[i] + (seen - s.seenC[i]) * (1 - Math.exp(-s.dt * 9)) : seen;
+      if (Math.abs(seen - s.seenC[i]) > 0.004) s.slotMoving = true;
       const target = { x: base.x, y: base.y - (i === loaded ? geo.raise : 0), w: base.w };
       let sl = s.slotC[i];
       if (!sl || !springing) {
@@ -245,22 +258,26 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
       const ry = lerp(k * step, 0, t) + (isFlip ? s.flip : 0);
       const sc = lerp(railScale, sl.w / caseW, t) * (1 + lift * (openScale - 1));
       el.style.transform =
-        `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotateZ(${(bank + fly * (s.slotOf[i] - (N - 1) / 2) * -2.4).toFixed(2)}deg) ` +
+        `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotateZ(${(bank + fly * clamp(slot - (shown - 1) / 2, -4, 4) * -2.4).toFixed(2)}deg) ` +
         `rotateX(${(tilt.rx - fly * 24).toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) scale(${sc.toFixed(4)})`;
-      el.style.opacity = clamp(lerp(railOpacity, 1, t)).toFixed(3);
+      const opacity = clamp(lerp(railOpacity, s.seenC[i], t));
+      el.style.opacity = opacity.toFixed(3);
+      /* out of sight: not drawn, not clickable. Those next in line on the rail stay drawn, ready to fade in */
+      el.style.visibility = opacity < 0.01 && (t > 0.5 || ak > 5) ? "hidden" : "";
+      el.style.pointerEvents = opacity < 0.2 ? "none" : "";
       el.style.zIndex = isFlip && open > 0.01 ? "50" : "";
       el.style.setProperty("--gx", `${(tilt.gx * 100).toFixed(1)}%`);
       el.style.setProperty("--gy", `${(tilt.gy * 100).toFixed(1)}%`);
       el.style.setProperty("--glare", tilt.g.toFixed(3));
       const flipDeg = mod(isFlip ? s.flip : 0, 360);
       box.dataset.side = flipDeg > 90 && flipDeg < 270 ? "back" : "front";
-      box.dataset.active = String(f < 0.3 && (intro.get() < 1 ? i === 0 : ak < 0.5)); /* the glow stays put while the rail spins up */
+      box.dataset.active = String(f < 0.3 && (intro.get() < 1 ? i === mod(s.sel, N) : ak < 0.5)); /* the glow stays put while the rail spins up */
       el.dataset.featured = box.dataset.featured = String(featured);
       if (i === loaded && deckRef.current) {
         deckRef.current.style.setProperty("--lx", `${(sl.x - sl.w / 2).toFixed(1)}px`);
         deckRef.current.style.setProperty("--ly", `${(sl.y - (sl.w * 1.142) / 2 - 30).toFixed(1)}px`);
       }
-      box.tabIndex = railOpacity > 0.2 || f > 0.5 ? 0 : -1;
+      box.tabIndex = (row ? inRow : railOpacity > 0.2) ? 0 : -1;
     });
 
     /* character, deck bar and labels leave; the archive heading arrives */
@@ -293,8 +310,8 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
       if (deckRef.current.dataset.on !== on) deckRef.current.dataset.on = on;
     }
 
-    /* the rail spins up through other tapes on arrival; the first one is loaded all along */
-    const idx = row ? loaded : intro.get() < 1 ? 0 : mod(Math.round(rot), N);
+    /* the chosen tape is loaded straight away; the rail winds round to it */
+    const idx = row ? loaded : mod(s.sel, N);
     if (idx !== activeRef.current) {
       activeRef.current = idx;
       setActive(idx);
@@ -311,17 +328,15 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
       s.last = now;
 
       const introE = easeOut(clamp(intro.get()));
-      const rotTarget = railPosition(shelf.get()) - (1 - introE) * 2.6;
+      s.goal += clamp(s.sel - s.goal, -WIND * dt, WIND * dt);
+      const away = (1 - introE) * 2.6;
+      if (Math.abs(away - s.away) > 2.2) s.rot += s.away - away; /* the flight is about to start: be there already */
+      s.away = away;
+      const rotTarget = s.goal - away;
       const flatTarget = easeInOut(clamp(flat.get()));
       if (openRef.current !== null) s.flipCard = openRef.current;
       const flipTarget = openRef.current !== null ? 180 : 0;
 
-      if (Math.abs(rotTarget - s.rot) > 2.2) {
-        /* the page jumped (a deep link), or the flight is about to start: be there already */
-        s.rot = rotTarget;
-        s.rotV = 0;
-        s.loaded = null;
-      }
       s.rotV += (SPRING.rot.k * (rotTarget - s.rot) - SPRING.rot.c * s.rotV) * dt;
       s.rot += s.rotV * dt;
       s.flatV += (SPRING.flat.k * (flatTarget - s.flat) - SPRING.flat.c * s.flatV) * dt;
@@ -365,6 +380,7 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
       layout();
       s.dt = 0;
       const moving =
+        s.goal !== s.sel ||
         Math.abs(rotTarget - s.rot) > 1e-4 || Math.abs(s.rotV) > 1e-4 ||
         Math.abs(flatTarget - s.flat) > 1e-4 || Math.abs(s.flatV) > 1e-4 ||
         Math.abs(flipTarget - s.flip) > 0.01 || Math.abs(s.flipV) > 0.01 ||
@@ -372,7 +388,7 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
       s.raf = moving ? requestAnimationFrame(tick) : 0;
       if (!moving) s.last = 0;
     },
-    [shelf, flat, intro, layout, still],
+    [flat, intro, layout, still],
   );
   const wake = useCallback(() => {
     if (!st.current.raf) st.current.raf = requestAnimationFrame(tick);
@@ -387,14 +403,15 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
     }
     wake();
   };
-  useMotionValueEvent(shelf, "change", drift);
   useMotionValueEvent(flat, "change", drift);
   useMotionValueEvent(intro, "change", wake);
   useEffect(wake, [openIdx, wake]);
   useLayoutEffect(() => {
     /* start settled wherever the scroll already is (e.g. after a reload) */
     const s = st.current;
-    s.rot = railPosition(shelf.get()) - (1 - easeOut(clamp(intro.get()))) * 2.6;
+    s.away = (1 - easeOut(clamp(intro.get()))) * 2.6;
+    s.goal = s.sel;
+    s.rot = s.goal - s.away;
     s.flat = easeInOut(clamp(flat.get()));
     s.flatC.forEach((c) => (c.x = s.flat));
     layout();
@@ -405,7 +422,7 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
       cancelAnimationFrame(s.raf);
       s.raf = 0;
     };
-  }, [shelf, flat, intro, layout]);
+  }, [flat, intro, layout]);
 
   /* ---------------- pointer: holographic tilt, and which card is touched ---------------- */
   const touch = (i: number | null) => {
@@ -437,21 +454,19 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
   const cardLabel = (i: number) =>
     i !== active ? (row ? "Load" : "Spin to") : row ? (playing ? "Pause" : "Play") : openIdx === i ? "Close" : "Open";
 
-  /* ---------------- clicks / keys on cards ---------------- */
-  /* ---------------- the row: load a tape ---------------- */
-  const loadTape = useCallback(
+  /* ---------------- choosing a tape, on the rail or in the row ---------------- */
+  const pick = useCallback(
     (i: number) => {
       const s = st.current;
-      if (s.loaded === i) return;
-      s.loaded = i;
-      wake();
+      s.sel += wrap(i - mod(s.sel, N)); /* the short way round */
+      if (s.flat > 0.02) s.loaded = i;
+      drift();
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [wake],
   );
-  const stepTape = useCallback(
-    (dir: 1 | -1) => loadTape(mod(activeRef.current + dir, N)),
-    [loadTape],
-  );
+  const stepTape = useCallback((dir: 1 | -1) => pick(mod(st.current.sel + dir, N)), [pick]);
+  useImperativeHandle(ref, () => ({ pick }), [pick]);
   /* ← / → turn the rail, or step through the tapes once the row is up; Esc closes a J-card */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -461,22 +476,21 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable], [role=slider]")) return;
       const dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
       if (!dir) return;
-      if (flat.get() >= 0.9) stepTape(dir);
-      else if (flat.get() < 0.1) onSeek(clamp(activeRef.current + dir, 0, N - 1));
-      else return;
+      if (flat.get() > 0.1 && flat.get() < 0.9) return;
+      stepTape(dir);
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [flat, intro, stepTape, onSeek]);
+  }, [flat, intro, stepTape]);
 
   const onCardClick = (i: number) => {
     if (flat.get() > 0.5) {
       if (st.current.loaded === i) onTogglePlay();
-      else loadTape(i);
+      else pick(i);
       return;
     }
-    if (Math.abs(wrap(i - st.current.rot)) < 0.5) {
+    if (i === activeRef.current) {
       if (openIdx === i) setOpenIdx(null);
       else {
         setBackIdx(i);
@@ -484,7 +498,7 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
       }
     } else {
       setOpenIdx(null);
-      onSeek(i);
+      pick(i);
     }
   };
 
@@ -649,7 +663,7 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
         style={{ top: "calc(var(--rail-y) + var(--card-w) * 0.575 + 7.5vh)" }}
       >
         <div className="flex items-center gap-5 md:gap-7">
-          <button className="deck-btn" data-magnet aria-label="Previous release" onClick={() => onSeek(Math.max(0, active - 1))}>
+          <button className="deck-btn" data-magnet aria-label="Previous release" onClick={() => stepTape(-1)}>
             <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="currentColor"><path d="M11 6v12L2.5 12zM21 6v12l-8.5-6z" /></svg>
           </button>
           <button className="deck-btn" data-magnet aria-label={playing ? "Pause" : "Play"} onClick={onTogglePlay}>
@@ -659,7 +673,7 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
               <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>
             )}
           </button>
-          <button className="deck-btn" data-magnet aria-label="Next release" onClick={() => onSeek(Math.min(N - 1, active + 1))}>
+          <button className="deck-btn" data-magnet aria-label="Next release" onClick={() => stepTape(1)}>
             <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="currentColor"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z" /></svg>
           </button>
         </div>
@@ -731,7 +745,7 @@ export default function ShelfSection({ shelf, flat, intro, playing, onTogglePlay
         {String(N).padStart(2, "0")} releases
       </p>
       <p ref={chrome(3)} className="absolute right-5 md:right-14 bottom-8 font-mono text-[10px] leading-[1.7] tracking-[0.14em] uppercase text-[#D9C9AE]/60 text-right">
-        Scroll to spin
+        Click a card, or ← →
         <br />
         <span className="text-[#FF6A16]">{String(active + 1).padStart(2, "0")} / {String(N).padStart(2, "0")}</span>
       </p>

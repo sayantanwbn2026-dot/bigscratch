@@ -7,13 +7,17 @@
      ╰──────────────────────────────────────────────────────────────────╯
    The row and the bar always span the same full content width; heights scale
    with the stage so short screens (laptops, display scaling) still fit.
-   Narrow screens wrap the row (4 or 3 columns) and keep the bar below. */
+   Narrow screens wrap the row (4 or 3 columns) and keep the bar below.
+   A long catalogue shows as many slots as fit well; the row then slides to
+   keep the loaded tape in view (see ShelfSection). */
+const MAX_WIDE = 9;
+const MAX_ROWS = 3;
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type Slot = { x: number; y: number; w: number }; /* centre + case width */
 export type ArchiveGeo = {
   wide: boolean;
-  slots: Slot[]; /* by slot, left to right */
+  slots: Slot[]; /* left to right; fewer than the releases when there are many */
   head: Box;
   bar: Box;
   raise: number; /* how far the loaded tape lifts out of the row */
@@ -27,8 +31,9 @@ export const CASE_H = 1.142;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-export function archiveGeo(vw: number, vh: number, n: number): ArchiveGeo {
+export function archiveGeo(vw: number, vh: number, total: number): ArchiveGeo {
   const wide = vw >= 900;
+  const n = Math.min(total, wide ? MAX_WIDE : (vw >= 600 ? 4 : 3) * MAX_ROWS);
   const L = wide ? Math.max(48, vw * 0.058) : 20;
   const rowW = vw - 2 * L;
   const top = vw >= 768 ? 92 : 76;

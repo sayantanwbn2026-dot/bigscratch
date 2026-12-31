@@ -6,7 +6,7 @@ import { deck } from "../../audio/deck";
 import { pointer } from "../../system/pointer";
 import { reducedMotion, scrollToY, velocity } from "../../system/smoothScroll";
 import { chapterY } from "../../system/journey";
-import { ABOUT_SVH, CHAPTERS, INTRO, chapterAt } from "./chapters";
+import { ABOUT_SPAN, ABOUT_SVH, CHAPTERS, INTRO, chapterAt } from "./chapters";
 import { Ribbon } from "./ribbon";
 import "../shelf/shelf.css";
 import "./about.css";
@@ -19,6 +19,7 @@ import "./about.css";
 
    entry (0..1)  the section sliding over the archive: the reel rolls in, the ribbon draws out
    p     (0..1)  the pinned part: ribbon finishes drawing, then the chapters step by
+   after that the gallery slides over, and this stage sinks back behind it
 
    Under the mouse: the reel can be scratched (sweep across it and it follows,
    with the playing tape bending along), the lamp swings round so the highlights
@@ -42,10 +43,11 @@ type Props = {
   playing: boolean;
   /** find this chapter's release on the shelf */
   onHear: (title: string) => void;
-  onRewind: () => void;
+  /** the gallery has taken over */
+  away: boolean;
 };
 
-export default function AboutSection({ playing, onHear, onRewind }: Props) {
+export default function AboutSection({ playing, onHear, away }: Props) {
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const reelRef = useRef<HTMLDivElement>(null);
@@ -58,6 +60,7 @@ export default function AboutSection({ playing, onHear, onRewind }: Props) {
   const copyRef = useRef<HTMLDivElement>(null);
   const artistRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLElement>(null);
+  const shadeRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
   const playingRef = useRef(playing);
@@ -111,14 +114,22 @@ export default function AboutSection({ playing, onHear, onRewind }: Props) {
   };
 
   /* one frame: reel spin, ribbon draw + running glints, years along the ribbon */
-  const spin = useRef({ idle: 0, last: 0, scratch: 0, rub: false, lamp: 0, sx: 0, sy: 0, mx: -1e4, my: -1e4 });
+  const spin = useRef({ under: 0, idle: 0, last: 0, scratch: 0, rub: false, lamp: 0, sx: 0, sy: 0, mx: -1e4, my: -1e4 });
   const still = useRef(reducedMotion()).current;
   const draw = (now = performance.now()) => {
     const { R, cx, cy, tapeW, w, h } = geo.current;
     const len = ribbon.length;
     const e = entry.get();
-    const p = pinned.get();
+    const raw = pinned.get();
+    const p = clamp(raw / ABOUT_SPAN);
+    const under = clamp((raw - ABOUT_SPAN) / (1 - ABOUT_SPAN));
     const sp = spin.current;
+    if (under >= 1 && sp.under >= 1) return; /* fully covered: nothing to draw */
+    if (under !== sp.under) {
+      sp.under = under;
+      stageRef.current!.style.transform = under ? `scale(${(1 - under * 0.07).toFixed(4)})` : "";
+      if (shadeRef.current) shadeRef.current.style.opacity = (under * 0.72).toFixed(3);
+    }
     const dt = sp.last ? Math.min(0.05, (now - sp.last) / 1000) : 0;
     sp.last = now;
     if (playingRef.current) sp.idle += dt * 24; /* the reel keeps turning while music plays */
@@ -243,7 +254,7 @@ export default function AboutSection({ playing, onHear, onRewind }: Props) {
 
   return (
     <section ref={sectionRef} id="about" className="about" style={{ height: `${ABOUT_SVH}svh` }} aria-label="About">
-      <div ref={stageRef} className="about-stage">
+      <div ref={stageRef} className="about-stage" inert={away}>
         {/* the ribbon runs behind the reel and the artist */}
         <svg ref={svgRef} className="about-tape" aria-hidden>
           <defs>
@@ -322,13 +333,6 @@ export default function AboutSection({ playing, onHear, onRewind }: Props) {
               </span>
             ))}
           </p>
-
-          <button className="ab-rewind" data-on={active === N - 1} tabIndex={active === N - 1 ? 0 : -1} aria-hidden={active !== N - 1} onClick={onRewind} data-magnet>
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-              <path d="M11 6v12L2.5 12zM21 6v12l-8.5-6z" />
-            </svg>
-            Rewind to the start
-          </button>
         </div>
 
         <div ref={artistRef} className="about-artist">
@@ -341,6 +345,7 @@ export default function AboutSection({ playing, onHear, onRewind }: Props) {
             <b ref={barRef} />
           </i>
         </div>
+        <div ref={shadeRef} className="absolute inset-0 bg-black opacity-0 pointer-events-none" aria-hidden />
       </div>
     </section>
   );

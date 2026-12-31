@@ -5,12 +5,13 @@ import type { SectionId } from "./journey";
 
 /* Fixed site header. Links travel the page like winding a tape; the one for
    the section on screen stays lit. Phones get the same links behind a Menu button. */
-export type NavTarget = "work" | "music" | "live" | "about" | "top";
+export type NavTarget = "work" | "music" | "live" | "about" | "gallery" | "top";
 const NAV: { id: NavTarget; section: SectionId | null }[] = [
   { id: "work", section: "archive" },
   { id: "music", section: "shelf" },
   { id: "live", section: null },
   { id: "about", section: "about" },
+  { id: "gallery", section: "gallery" },
 ];
 
 export default function Header({ ready, section, live, onNav }: { ready: boolean; section: SectionId; live: boolean; onNav: (to: NavTarget) => void }) {

@@ -1,0 +1,43 @@
+/* Gallery (GallerySection.tsx): the zoetrope. */
+
+/* pulled up one screen: it slides over About, which holds still and sinks back behind it */
+.gallery { position: relative; z-index: 20; margin-top: -100svh; }
+.gallery-stage {
+  position: sticky; top: 0; height: calc(100svh - 34px); min-height: 480px; overflow: hidden;
+  box-shadow: 0 -1px 0 rgba(242, 229, 207, .16), 0 -60px 120px rgba(0, 0, 0, .8);
+  background: var(--vhs), radial-gradient(ellipse 75% 70% at 50% 46%, #170d08 0%, #080605 55%, #040404 100%);
+}
+.gallery-drum { position: absolute; inset: 0; display: block; width: 100%; cursor: default; }
+.gallery-drum[data-aim="true"] { cursor: pointer; }
+/* the drum fills the stage, so keyboard focus shows on its title instead of framing the screen */
+.gallery-drum:focus-visible { outline: none; }
+.gallery-drum:focus-visible ~ .gallery-cap h2 { text-decoration: underline 2px var(--hot); text-underline-offset: 6px; }
+.gallery-drum canvas { display: block; opacity: 0; transition: opacity .8s; }
+.gallery-drum[data-lit="true"] canvas { opacity: 1; }
+.gallery-plain { position: absolute; left: 50%; top: 14%; height: 66%; transform: translateX(-50%); pointer-events: none; }
+/* keeps the menu and the title readable over the pictures */
+.gallery-veil { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(rgba(5, 4, 3, .72), transparent 150px), linear-gradient(transparent calc(100% - 270px), rgba(5, 4, 3, .8)); }
+
+.gallery-cap { position: absolute; left: clamp(20px, 5vw, 96px); bottom: clamp(28px, 6vh, 52px); pointer-events: none; font-family: 'JetBrains Mono', monospace; text-transform: uppercase; color: var(--cream); }
+.gallery-cap p { font-size: 12px; font-weight: 500; letter-spacing: .2em; color: rgba(242, 229, 207, .62); }
+.gallery-cap p b { display: inline-block; font-weight: 700; color: var(--orange); animation: galTick .5s cubic-bezier(.2, .8, .2, 1) both; }
+.gallery-cap h2 { margin-top: 12px; overflow: hidden; font-weight: 800; font-size: clamp(26px, 2.15vw, 44px); line-height: 1.1; letter-spacing: -.01em; }
+.gallery-cap h2 span { display: block; animation: galRise .7s cubic-bezier(.2, 1, .3, 1) both; }
+
+.gallery-tools { position: absolute; right: clamp(20px, 5vw, 96px); bottom: clamp(32px, 6.6vh, 58px); display: flex; align-items: center; gap: 30px; }
+.gallery-tools svg { width: 20px; height: 20px; }
+.gallery-rewind { padding: 8px 2px; cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--hot);
+  opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s, color .3s, translate .6s cubic-bezier(.2, 1.3, .3, 1); }
+.gallery-rewind[data-on="true"] { opacity: 1; visibility: visible; }
+.gallery-rewind:hover { color: var(--cream); }
+
+@keyframes galTick { from { opacity: 0; translate: 0 -60%; } to { opacity: 1; translate: 0 0; } }
+@keyframes galRise { from { translate: 0 105%; } to { translate: 0 0; } }
+
+@media (max-width: 700px) {
+  .gallery-cap { bottom: 76px; }
+  .gallery-tools { left: 20px; right: 20px; bottom: 24px; }
+  .gallery-rewind { order: 1; margin-left: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .gallery-cap p b, .gallery-cap h2 span { animation: none; } }

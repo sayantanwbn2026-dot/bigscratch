@@ -96,6 +96,8 @@ html{ scrollbar-width:thin; scrollbar-color:#2a1d16 #050505; }
 .contact:hover .contact-arrow{ transform:translate(3px,-3px); color:var(--orange); }
 @media (min-width: 768px){ .site-header{ height:78px; padding:0 max(48px, calc((100vw - 1840px) / 2 + 48px)); } .menu-btn{ display:none; }
   .site-nav{ position:absolute; left:50%; top:0; height:100%; transform:translateX(-50%); gap:clamp(30px,3vw,48px); } }
+/* tablets: five links share the bar with the logo and Contact */
+@media (min-width: 768px) and (max-width: 1023px){ .site-header{ padding:0 28px; } .site-nav{ gap:4px; } .site-nav .nav-link{ font-size:11px; letter-spacing:.08em; } }
 
 /* ---------------- chapter rail (system/ChapterRail.tsx) ---------------- */
 .chapter-rail{ position:fixed; right:18px; top:50%; z-index:55; transform:translateY(-50%); display:none; flex-direction:column; opacity:0; transition:opacity 1s 1s; }

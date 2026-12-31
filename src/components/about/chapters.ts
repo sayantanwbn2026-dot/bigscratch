@@ -10,7 +10,10 @@ export const CHAPTERS: Chapter[] = [
   { year: "2026", title: "Big Scratch", copy: "Everything so far, rewound and wound back onto one tape." },
 ];
 
-export const ABOUT_SVH = 620;
+const STORY_SVH = 520; /* scroll through the chapters */
+const COVER_SVH = 100; /* then the gallery slides over */
+export const ABOUT_SVH = STORY_SVH + COVER_SVH + 100;
+export const ABOUT_SPAN = STORY_SVH / (STORY_SVH + COVER_SVH); /* share of the pinned scroll that is the story */
 export const INTRO = 0.08; /* pinned progress spent finishing the ribbon before the chapters start */
 const OUTRO = 0.95; /* pinned progress at which the last chapter has arrived */
 
