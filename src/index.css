@@ -13,11 +13,11 @@ html{ -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
 /* ---------------- type ----------------
    three voices, each with one job:
    --display  Anton, slanted like the lettering on the cassette: titles
-   --voice    Martian Mono, drawn narrow like the lettering on a tape machine: the story, told in sentences
+   --voice    Courier Prime, typed like the liner notes in a cassette case: the story, told in sentences
    --ui       Archivo: names, controls, times */
-:root{ --display:'Anton', 'Arial Narrow', sans-serif; --voice:'Martian Mono', 'Courier New', monospace; --ui:'Archivo', sans-serif; }
+:root{ --voice-x:.514; /* x-height the story is set to, so it reads as large as the rest */ --display:'Anton', 'Arial Narrow', sans-serif; --voice:'Courier Prime', 'Courier New', monospace; --ui:'Archivo', sans-serif; }
 .display{ font-family:var(--display); font-weight:400; font-style:italic; text-transform:uppercase; line-height:1; letter-spacing:-.005em; transform:skewX(-6deg); transform-origin:left bottom; }
-.voice{ font-family:var(--voice); font-weight:400; font-stretch:75%; letter-spacing:-.045em; line-height:1.42; color:var(--cream); text-wrap:balance; }
+.voice{ font-family:var(--voice); font-weight:400; font-size-adjust:var(--voice-x); letter-spacing:-.05em; line-height:1.42; color:var(--cream); text-wrap:balance; }
 .small{ font-family:var(--ui); font-size:13px; font-weight:500; line-height:1.4; color:rgba(217,201,174,.78); font-variant-numeric:tabular-nums; }
 
 @keyframes glowPulse{ 0%,100%{ opacity:.55; transform:scaleX(1);} 50%{ opacity:.85; transform:scaleX(1.06);} }
@@ -132,19 +132,28 @@ html{ scrollbar-width:thin; scrollbar-color:#2a1d16 #050505; }
 @media (min-width: 900px){ .story-line{ display:none; } }
 
 /* ---------------- loader (system/Loader.tsx) ---------------- */
-.loader{ position:fixed; inset:0; z-index:100; display:grid; place-items:center; background:#050505; transition:opacity .9s .2s;
+.loader{ position:fixed; inset:0; overflow:hidden; z-index:100; display:grid; place-items:center; background:#050505; transition:opacity .9s .2s;
   opacity:.999; /* a hair under 1, so the browser really paints the shelf waiting behind it */ }
 /* a hair short of solid: browsers don't draw what a solid layer hides, and the scenes must be drawn behind this one */
 .loader[data-phase="load"]{ opacity:.99; }
 .loader[data-phase="leave"]{ opacity:0; pointer-events:none; }
-.counter{ display:flex; gap:3px; transition:transform .7s cubic-bezier(.6,0,.2,1), opacity .4s; }
-.loader[data-phase="leave"] .counter{ transform:scale(.9); opacity:0; }
-.counter-cell{ height:1em; overflow:hidden; border-radius:3px; background:#0f0b09; box-shadow:inset 0 0 0 1px rgba(242,229,207,.1);
-  font-family:var(--display); font-size:52px; font-weight:400; line-height:1; color:var(--cream); }
-.counter-cell > span{ display:block; will-change:transform; }
-.counter-cell b{ display:block; height:1em; width:1em; text-align:center; font-weight:inherit;
-  -webkit-mask:linear-gradient(transparent, #000 22%, #000 78%, transparent); mask:linear-gradient(transparent, #000 22%, #000 78%, transparent); }
-.counter-cell:last-child{ color:var(--orange); }
+/* the picture sits exactly where the camera in CassetteScene puts the cassette: the same box, the same lift off centre */
+.loader-stage{ --h:calc(100svh - 34px); --box:min(1500px, 1.25 * var(--h), 150vw); --from:-.36; --to:.44; position:absolute; top:0; left:0; right:0; height:var(--h); }
+.loader-tape{ position:absolute; left:50%; top:calc(48.5% - .2679 * var(--box)); width:var(--box); height:auto; max-width:none; translate:-50% 0; }
+/* one piece that slides across: the dark that is still to be lit, with the beam along its edge */
+.loader-sweep{ position:absolute; left:50%; top:-40px; width:0; height:calc(100svh + 80px); will-change:transform;
+  transform:translateX(calc(var(--box) * (var(--from) + (var(--to) - var(--from)) * var(--p, 0)))) skewX(-15deg); }
+.loader-dark{ position:absolute; top:0; bottom:0; left:calc(var(--box) * -.07); width:200vmax; background:linear-gradient(90deg, transparent, rgba(5,5,5,.5) calc(var(--box) * .07), rgba(5,5,5,.87) calc(var(--box) * .15)); }
+.loader-beam{ position:absolute; top:0; bottom:0; left:calc(var(--box) * -.17); width:calc(var(--box) * .24); mix-blend-mode:screen;
+  background:linear-gradient(90deg, transparent, rgba(255,75,18,.12) 38%, rgba(255,106,22,.34) 62%, rgba(255,206,164,.5) 71%, rgba(255,106,22,.2) 80%, transparent);
+  opacity:calc(min(1, var(--p, 0) * 8) * min(1, (1 - var(--p, 0)) * 6)); animation:loaderBeam 1.8s ease-in-out infinite alternate; }
+@keyframes loaderBeam{ from{ filter:brightness(1); } to{ filter:brightness(.72); } }
+@media (max-width: 1099px) and (max-aspect-ratio: 10/11){
+  .loader-stage{ --box:127vw; --from:-.5; --to:.58; }
+  .loader-tape{ width:100vw; top:calc(42.78% - 34.88vw); }
+}
+/* without motion the cassette just comes up out of the dark */
+@media (prefers-reduced-motion: reduce){ .loader-beam{ display:none; } .loader-sweep{ transform:translateX(-100vmax); opacity:calc(1 - var(--p, 0)); } }
 
 /* ---------------- track position bar (components/Scrub.tsx) ---------------- */
 .scrub{ position:relative; flex:1; min-width:60px; height:26px; cursor:pointer; }

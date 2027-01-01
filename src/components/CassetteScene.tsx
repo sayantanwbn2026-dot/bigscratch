@@ -248,7 +248,6 @@ export type CassetteMotion = {
   onTape?: () => void;
   onHub?: () => void;
   /** stage lights, 0..1: how brightly the scene is lit */
-  power?: MotionValue<number>;
   /** written each frame: on-screen circle (px) of the right hub's spindle hole */
   portal?: { x: MotionValue<number>; y: MotionValue<number>; r: MotionValue<number> };
 };
@@ -354,7 +353,7 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
   const motor = useRef(0); /* 0 = stopped, 1 = full play speed; eased like a deck motor */
   const lamp = useRef<THREE.PointLight>(null!);
   /* hover / press / beat, all eased: over = pointer on the shell, hub = hub under the pointer */
-  const feel = useRef({ over: false, hub: -1, lift: 0, press: 0, pressV: 0, beat: 0, arrive: 0, wind: [0, 0], ry: REST.y - 1.5, turn: 0, turnV: 0, way: 1 });
+  const feel = useRef({ over: false, hub: -1, lift: 0, press: 0, pressV: 0, beat: 0, held: 0, sway: 0, wind: [0, 0], ry: REST.y, turn: 0, turnV: 0, way: 1 });
   const maxAniso = useThree((s) => s.gl.capabilities.getMaxAnisotropy());
 
   const [face, faceBump, back, backBump, wear] = useTexture([
@@ -463,27 +462,24 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
     const tx = motion.tiltX?.get() ?? 0;
     const ty = motion.tiltY?.get() ?? 0;
     const at = motion.scroll?.get() ?? 0;
-    if (shared.snap) {
-      shared.p = at;
-      if (motion.ready) feel.current.arrive = 1;
-    }
+    if (shared.snap) shared.p = at;
     const p = shared.unseen ? 0.6 : (shared.p = THREE.MathUtils.damp(shared.p, at, 6, delta));
 
     shared.soft.value = 3.2 * smooth([0.72, 0.9], p);
     const facing = smooth(SCROLL.face, p);
     const live = 1 - smooth(SCROLL.settle, p);
-    /* arrival: swings round from a deep turn once the loader clears */
+    /* it holds the exact pose of the loader's picture, then starts to drift once that has faded into it */
     const f = feel.current;
-    f.arrive = THREE.MathUtils.damp(f.arrive, motion.ready === false ? 0 : 1, 1.9, delta);
-    const away = 1 - f.arrive;
+    if (motion.ready !== false) f.held += delta;
+    f.sway = smooth([1, 3.5], f.held);
     f.lift = THREE.MathUtils.damp(f.lift, f.over ? 1 : 0, 6, delta);
     f.beat = THREE.MathUtils.damp(f.beat, deck.level(), 14, delta);
     f.pressV += (-190 * f.press - 15 * f.pressV) * Math.min(delta, 0.033);
     f.press += f.pressV * Math.min(delta, 0.033);
     const reach = 1 + f.lift * 0.35; /* it leans further towards the pointer while touched */
     const lean = end ? -1 : 1; /* the last pose is the first one in a mirror */
-    const targetY = THREE.MathUtils.lerp(REST.y * lean, 0, facing) + (tx * 0.42 * reach + Math.sin(t * 0.21) * 0.05 - away * 1.5 * lean) * live;
-    const targetX = THREE.MathUtils.lerp(REST.x, 0, facing) + (ty * 0.3 * reach + Math.sin(t * 0.27) * 0.025 + away * 0.35 + f.press * 0.5) * live;
+    const targetY = THREE.MathUtils.lerp(REST.y * lean, 0, facing) + (tx * 0.42 * reach + Math.sin(t * 0.21) * 0.05) * f.sway * live;
+    const targetX = THREE.MathUtils.lerp(REST.x, 0, facing) + ((ty * 0.3 * reach + Math.sin(t * 0.27) * 0.025) * f.sway + f.press * 0.5) * live;
     /* turned over: half a turn about its own middle, lifted clear of the floor on the way */
     f.turnV += (26 * ((motion.flipped ? 1 : 0) - f.turn) - 9 * f.turnV) * Math.min(delta, 0.033);
     f.turn += f.turnV * Math.min(delta, 0.033);
@@ -493,10 +489,10 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
     f.ry = shared.snap ? targetY : THREE.MathUtils.damp(f.ry, targetY, 4, delta);
     g.rotation.y = f.ry + over * Math.PI;
     g.rotation.x = shared.snap ? targetX : THREE.MathUtils.damp(g.rotation.x, targetX, 4, delta);
-    g.rotation.z = THREE.MathUtils.lerp(REST.z * lean, 0, facing) * (1 - 2 * over) + Math.sin(t * 0.33) * 0.015 * live;
+    g.rotation.z = THREE.MathUtils.lerp(REST.z * lean, 0, facing) * (1 - 2 * over) + Math.sin(t * 0.33) * 0.015 * f.sway * live;
     const arc = Math.sin(Math.PI * THREE.MathUtils.clamp(over, 0, 1));
-    g.position.y = Math.sin(t * 0.6) * 0.05 * live + arc * 0.16;
-    g.position.z = (f.lift * 0.16 + f.press - away * 1.4) * live - arc * 0.5;
+    g.position.y = Math.sin(t * 0.6) * 0.05 * f.sway * live + arc * 0.16;
+    g.position.z = (f.lift * 0.16 + f.press) * live - arc * 0.5;
     if (!shared.unseen) shared.snap = false;
     g.scale.setScalar(REST.scale * (1 + f.beat * 0.022 * live)); /* breathes with the kick */
 
@@ -533,7 +529,7 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
     g.updateMatrixWorld();
     mirror.current.matrix.copy(g.matrixWorld).premultiply(FLIP_DOWN);
     mirror.current.matrixWorldNeedsUpdate = true;
-    const shine = (1 - smooth([0.03, 0.3], p)) * f.arrive;
+    const shine = 1 - smooth([0.03, 0.3], p);
     mirror.current.visible = shine > 0.01;
     reflection.amount.value = shine;
   }, -1); /* before the camera rig (priority 0), which reads shared.hub */
@@ -554,7 +550,7 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
   return (
     <>
     <pointLight ref={lamp} color="#ffe2c2" distance={5} decay={2} intensity={0} />
-    <group ref={group} rotation={[REST.x, REST.y - 1.5, REST.z]} scale={REST.scale}>
+    <group ref={group} rotation={[REST.x, REST.y, REST.z]} scale={REST.scale}>
       <mesh position={[0, 0, DEPTH / 2 + 0.03]} onPointerMove={(e) => (e.stopPropagation(), hover(true, -1))} onPointerOut={() => hover(false, -1)} onClick={press(motion.onTape)}>
         <planeGeometry args={[W * 0.97, H * 0.97]} />
         <meshBasicMaterial visible={false} side={THREE.DoubleSide} />
@@ -825,19 +821,15 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
   "if ( directLight.visible && max( dot( geometryNormal, directLight.direction ), dot( geometryClearcoatNormal, directLight.direction ) ) > 0.0 ) RE_Direct( directLight,",
 );
 
-/* keeps the frame rate up and the stage lights in step */
+/* keeps the frame rate up */
 const FULL_DPR = Math.min(window.devicePixelRatio || 1, 1.75);
 
-function Stage({ power, onDpr }: { power?: MotionValue<number>; onDpr: (dpr: number) => void }) {
+function Stage({ onDpr }: { onDpr: (dpr: number) => void }) {
   const gl = useThree((s) => s.gl);
   const governor = useMemo(() => new Governor([1, 0.88, 0.78], (k) => onDpr(FULL_DPR * k)), [onDpr]);
   useEffect(() => {
-    if (!power) return;
     gl.debug.checkShaderErrors = import.meta.env.DEV; /* reading the log back stalls the page */
-    const light = (v: number) => (gl.toneMappingExposure = v);
-    light(power.get());
-    return power.on("change", light);
-  }, [gl, power]);
+  }, [gl]);
   useFrame(() => governor.tick(performance.now()), -2);
   return null;
 }
@@ -920,7 +912,7 @@ export default function CassetteScene({
         <FloorShadow />
         {motion.portal && <Wall shared={shared} portal={motion.portal} scroll={motion.scroll} />}
         {motion.portal && <Flare shared={shared} portal={motion.portal} />}
-        <Stage power={motion.power} onDpr={setDpr} />
+        <Stage onDpr={setDpr} />
         {nextUp && !active && <KeepReady shared={shared} />}
       </Canvas>
     </div>

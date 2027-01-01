@@ -47,7 +47,7 @@
 .ab-drum > span { display: block; will-change: transform; }
 .ab-drum b { display: block; height: 1.08em; font-weight: inherit; text-align: left; }
 .ab-drum i { margin-left: -.02em; font-style: inherit; color: var(--cream); }
-.ab-text { margin: clamp(10px, 1.8vh, 20px) auto 0; max-width: 33em; font-family: var(--voice); font-stretch: 75%; font-size: clamp(14.5px, 1vw, 18.5px); line-height: 1.7; letter-spacing: -.035em; color: rgba(242, 229, 207, .86); text-wrap: balance; }
+.ab-text { margin: clamp(10px, 1.8vh, 20px) auto 0; max-width: 33em; font-family: var(--voice); font-size-adjust: var(--voice-x); font-size: clamp(14.5px, 1vw, 18.5px); line-height: 1.7; letter-spacing: -.045em; color: rgba(242, 229, 207, .86); text-wrap: balance; }
 .ab-text span { display: inline-block; white-space: pre; animation: abWord .55s calc(var(--i) * 20ms) cubic-bezier(.2, .8, .2, 1) both; }
 
 @keyframes abWord { from { opacity: 0; translate: 0 .6em; } to { opacity: 1; translate: 0 0; } }

@@ -1,6 +1,6 @@
 import { memo, useRef, useState, useCallback, useEffect, useLayoutEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { motion, animate, useMotionValue, useMotionValueEvent, useSpring, useTransform, useScroll } from "framer-motion";
+import { motion, useMotionValue, useMotionValueEvent, useSpring, useTransform, useScroll } from "framer-motion";
 import { deck } from "./audio/deck";
 import CassetteScene from "./components/CassetteScene";
 import { FlatCassette, SceneGuard } from "./components/SceneFallback";
@@ -21,7 +21,7 @@ import ChapterRail from "./system/ChapterRail";
 import Loader from "./system/Loader";
 import { ACTS, SCENE_SVH, endingAt, halfWay, locate, rehearsal, sectionY, stopY, type SectionId } from "./system/journey";
 import { pointer } from "./system/pointer";
-import { jumpToY, lockScroll, reducedMotion, scrollToY, startSmoothScroll, velocity } from "./system/smoothScroll";
+import { jumpToY, lockScroll, scrollToY, startSmoothScroll, velocity } from "./system/smoothScroll";
 
 /* the story opens on how long it took to make */
 const YEARS = capital(numberWord(Number(CHAPTERS[CHAPTERS.length - 1].year) - Number(CHAPTERS[0].year)));
@@ -102,7 +102,6 @@ export default function App() {
   const shelfOpacity = useTransform(heroP, [0.42, 0.56], [0.001, 1]);
   /* at full size while it waits unseen, so it is drawn once, sharp, and only ever moved after that */
   const shelfScale = useTransform(heroP, (v) => (v < 0.42 ? 1 : 1.16 - 0.16 * ramp(v, 0.6, 1)));
-  const power = useMotionValue(0); /* stage lights: they catch, dip, then hold once the loader clears */
   const shelfEvents = useTransform(heroP, (v) => (v > 0.97 ? "auto" : "none"));
   /* until the flight the rail waits in its finished pose (unseen), so its cards are already drawn at full size */
   const intro = useTransform(heroP, (v) => (v < 0.42 ? 1 : ramp(v, 0.8, 1)));
@@ -142,9 +141,7 @@ export default function App() {
     jumpToY(navY(to));
     await new Promise((r) => window.setTimeout(r, 60));
     setReady(true);
-    if (reducedMotion()) power.set(1);
-    else animate(power, [0, 0.55, 0.12, 0.8, 0.45, 1], { duration: 1.5, times: [0, 0.12, 0.2, 0.34, 0.44, 1], ease: "easeOut" });
-  }, [power]);
+  }, []);
 
   /* The ending is the opening played backwards, by the same cassette: one 3D scene, moved from the
      first stage to the last while the page is in the middle of About and neither can be seen. */
@@ -223,8 +220,8 @@ export default function App() {
 
   /* the one cassette: full-screen canvas, so the camera can fly through it */
   const scene = atEnd
-    ? { tiltX, tiltY, scroll: flight, portal: wayOut, power, ready, end: true, flipped, onHover: setOver, onTape: flip, onHub: () => scrollToY(stopY(STOPS - 1)) }
-    : { tiltX, tiltY, scroll: heroP, portal, power, ready, onHover: setOver, onTape: togglePlay, onHub: () => goSection("shelf") };
+    ? { tiltX, tiltY, scroll: flight, portal: wayOut, ready, end: true, flipped, onHover: setOver, onTape: flip, onHub: () => scrollToY(stopY(STOPS - 1)) }
+    : { tiltX, tiltY, scroll: heroP, portal, ready, onHover: setOver, onTape: togglePlay, onHub: () => goSection("shelf") };
   const showing = atEnd ? outSeen : !heroDone;
 
   return (
