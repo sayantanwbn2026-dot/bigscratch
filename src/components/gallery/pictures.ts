@@ -24,6 +24,10 @@ export const PICTURES: Picture[] = [
    the ones in between are a click or an arrow key away. */
 export const STOPS = 3;
 const SPIN_SVH = 130; /* scroll per spin */
-export const GALLERY_SVH = 100 + SPIN_SVH * (STOPS - 1);
+const SPINS_SVH = SPIN_SVH * (STOPS - 1);
+const END_SVH = 220; /* after the last stop: the flight back out, as long as the one in (journey.ts) */
+export const GALLERY_SVH = 100 + SPINS_SVH + END_SVH;
+/** share of the section's scroll that spins the drum; the rest is the ending */
+export const SPIN_SHARE = SPINS_SVH / (SPINS_SVH + END_SVH);
 /** picture the drum rests on at stop k */
 export const stopPicture = (k: number) => Math.round((k * PICTURES.length) / STOPS);

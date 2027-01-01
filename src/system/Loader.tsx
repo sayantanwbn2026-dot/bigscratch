@@ -17,7 +17,7 @@ const drum = (v: number, place: number) => {
   return (Math.floor(v / 10 ** place) % 10) + Math.max(0, below - 9);
 };
 
-export default function Loader({ onDone }: { onDone: () => void }) {
+export default function Loader({ onDone }: { onDone: () => Promise<void> }) {
   const drums = useRef<(HTMLElement | null)[]>([]);
   const [phase, setPhase] = useState<"load" | "leave" | "gone">("load");
   const doneRef = useRef(onDone);
@@ -37,6 +37,7 @@ export default function Loader({ onDone }: { onDone: () => void }) {
     let last = t0;
     let shown = 0;
     let raf = 0;
+    let live = true;
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -52,11 +53,13 @@ export default function Loader({ onDone }: { onDone: () => void }) {
         raf = requestAnimationFrame(tick);
         return;
       }
-      setPhase("leave");
-      doneRef.current();
+      void doneRef.current().finally(() => live && setPhase("leave"));
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      live = false;
+      cancelAnimationFrame(raf);
+    };
   }, []);
 
   useEffect(() => {

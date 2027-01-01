@@ -1,4 +1,5 @@
-import { memo, useRef, useState, useCallback, useEffect, useMemo } from "react";
+import { memo, useRef, useState, useCallback, useEffect, useLayoutEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { motion, animate, useMotionValue, useMotionValueEvent, useSpring, useTransform, useScroll } from "framer-motion";
 import { deck } from "./audio/deck";
 import CassetteScene from "./components/CassetteScene";
@@ -7,6 +8,10 @@ import Ticker, { TICKER_H } from "./components/Ticker";
 import ShelfSection, { type ShelfHandle } from "./components/shelf/ShelfSection";
 import AboutSection from "./components/about/AboutSection";
 import GallerySection from "./components/gallery/GallerySection";
+import Ending from "./components/end/Ending";
+import RingButton from "./components/RingButton";
+import StageGlow from "./components/StageGlow";
+import { STOPS } from "./components/gallery/pictures";
 import { RELEASES } from "./components/shelf/releases";
 import { CHAPTERS } from "./components/about/chapters";
 import { capital, numberWord } from "./utils/words";
@@ -14,7 +19,8 @@ import Cursor from "./system/Cursor";
 import Header, { type NavTarget } from "./system/Header";
 import ChapterRail from "./system/ChapterRail";
 import Loader from "./system/Loader";
-import { ACTS, SCENE_SVH, locate, sectionY, type SectionId } from "./system/journey";
+import { ACTS, SCENE_SVH, endingAt, halfWay, locate, rehearsal, sectionY, stopY, type SectionId } from "./system/journey";
+import { pointer } from "./system/pointer";
 import { jumpToY, lockScroll, reducedMotion, scrollToY, startSmoothScroll, velocity } from "./system/smoothScroll";
 
 /* the story opens on how long it took to make */
@@ -31,22 +37,19 @@ const navY = (to: NavTarget) => (to === "work" ? sectionY("archive") : to === "m
 
 function ListenCTA({ playing, onToggle }: { playing: boolean; onToggle: () => void }) {
   return (
-    <button onClick={onToggle} className="group flex items-center gap-4 cursor-pointer" aria-label={playing ? "Pause" : "Press play"}>
-      <span className="listen-ring grid place-items-center w-[52px] h-[52px] rounded-full border-[1.5px] border-[#FF4B12] transition-all duration-300 group-hover:scale-110 group-hover:shadow-[0_0_28px_rgba(255,75,18,.55)] group-hover:bg-[#FF4B12]/10">
-        {playing ? (
-          <span className="flex gap-[3px]">
-            {[0, 0.18, 0.36].map((d) => (
-              <span key={d} className="w-[3px] h-[14px] bg-[#FF6A16] eq-bar" style={{ animationDelay: `${d}s` }} />
-            ))}
-          </span>
-        ) : (
-          <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] ml-[2px]" fill="#FF4B12" aria-hidden>
-            <path d="M7 4.5v15l13-7.5z" />
-          </svg>
-        )}
-      </span>
-      <span className="listen-label">{playing ? "Playing" : "Press play"}</span>
-    </button>
+    <RingButton label={playing ? "Playing" : "Press play"} aria={playing ? "Pause" : "Press play"} onClick={onToggle}>
+      {playing ? (
+        <span className="flex gap-[3px]">
+          {[0, 0.18, 0.36].map((d) => (
+            <span key={d} className="w-[3px] h-[14px] bg-[#FF6A16] eq-bar" style={{ animationDelay: `${d}s` }} />
+          ))}
+        </span>
+      ) : (
+        <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] ml-[2px]" fill="#FF4B12" aria-hidden>
+          <path d="M7 4.5v15l13-7.5z" />
+        </svg>
+      )}
+    </RingButton>
   );
 }
 
@@ -127,19 +130,65 @@ export default function App() {
   /* the page holds still until the loader clears; a #work / #music / #live / #about / #gallery link then opens there */
   useEffect(() => startSmoothScroll(), []);
   useEffect(() => lockScroll(!ready), [ready]);
-  const onLoaded = useCallback(() => {
+  const onLoaded = useCallback(async () => {
+    /* dress rehearsal: every scene is shown once behind the loader, so the browser has drawn
+       all of them before the visitor scrolls and nothing catches the first time through */
+    for (const y of rehearsal()) {
+      jumpToY(y);
+      for (let i = 0; i < 2; i++) await new Promise((r) => window.setTimeout(r, 24));
+    }
     const to = location.hash.slice(1) as NavTarget;
     if (to === "live") shelfRef.current?.pick(LIVE);
-    const y = navY(to);
-    if (y) jumpToY(y);
+    jumpToY(navY(to));
+    await new Promise((r) => window.setTimeout(r, 60));
     setReady(true);
     if (reducedMotion()) power.set(1);
     else animate(power, [0, 0.55, 0.12, 0.8, 0.45, 1], { duration: 1.5, times: [0, 0.12, 0.2, 0.34, 0.44, 1], ease: "easeOut" });
   }, [power]);
 
+  /* The ending is the opening played backwards, by the same cassette: one 3D scene, moved from the
+     first stage to the last while the page is in the middle of About and neither can be seen. */
+  const flight = useMotionValue(1); /* 1 inside the hub, 0 at rest, like heroP the other way round */
+  const outX = useMotionValue(0);
+  const outY = useMotionValue(0);
+  const outR = useMotionValue(1e5);
+  const wayOut = useMemo(() => ({ x: outX, y: outY, r: outR }), [outX, outY, outR]);
+  const [atEnd, setAtEnd] = useState(false);
+  const [outSeen, setOutSeen] = useState(false); /* the cassette has started to close around the gallery */
+  const [endLive, setEndLive] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  const startSlot = useRef<HTMLElement>(null);
+  const endSlot = useRef<HTMLDivElement>(null);
+  const [host] = useState(() => Object.assign(document.createElement("div"), { className: "scene-host" }));
+  useLayoutEffect(() => {
+    (atEnd ? endSlot : startSlot).current?.appendChild(host);
+  }, [atEnd, host]);
+  const checkOut = () => setOutSeen(flight.get() < 0.999 || outR.get() < 1e5);
+  useMotionValueEvent(outR, "change", checkOut);
+  useMotionValueEvent(flight, "change", (v) => {
+    checkOut();
+    setEndLive(v < 0.12);
+    if (v > 0.3) setFlipped(false);
+  });
+  const flip = useCallback(() => setFlipped((on) => !on), []);
+
   /* which section is on screen */
   const { scrollY } = useScroll();
-  useMotionValueEvent(scrollY, "change", (y) => setSection(locate(y).section));
+  const place = useCallback(() => {
+    const y = window.scrollY;
+    setSection(locate(y).section);
+    setAtEnd(y > halfWay());
+    flight.set(1 - endingAt(y));
+  }, [flight]);
+  useMotionValueEvent(scrollY, "change", place);
+  useEffect(() => {
+    const later = () => requestAnimationFrame(place);
+    window.addEventListener("resize", later);
+    return () => window.removeEventListener("resize", later);
+  }, [place]);
+  /* on the closing shot the cassette leans towards the mouse, as it does on the first */
+  useMotionValueEvent(pointer.x, "change", (v) => endLive && mx.set(v));
+  useMotionValueEvent(pointer.y, "change", (v) => endLive && my.set(v));
 
   /* playing tape wavers when the page is wound fast */
   useMotionValueEvent(velocity, "change", (v) => deck.bend(Math.max(-260, Math.min(260, v * 3))));
@@ -170,6 +219,13 @@ export default function App() {
     setShelfLive(v > 0.97);
   });
   const tapeLabel = !heroLive || !over ? undefined : over === "hub" ? "Enter" : playing ? "Pause" : "Play";
+  const endLabel = !endLive || !over ? undefined : over === "hub" ? "Go back in" : flipped ? "Turn back" : "Turn over";
+
+  /* the one cassette: full-screen canvas, so the camera can fly through it */
+  const scene = atEnd
+    ? { tiltX, tiltY, scroll: flight, portal: wayOut, power, ready, end: true, flipped, onHover: setOver, onTape: flip, onHub: () => scrollToY(stopY(STOPS - 1)) }
+    : { tiltX, tiltY, scroll: heroP, portal, power, ready, onHover: setOver, onTape: togglePlay, onHub: () => goSection("shelf") };
+  const showing = atEnd ? outSeen : !heroDone;
 
   return (
     <div className="bg-[#050505]">
@@ -177,6 +233,12 @@ export default function App() {
       <Cursor />
       <Header ready={ready} section={section} live={section === "shelf" && nowPlaying.title === RELEASES[LIVE].title} onNav={onNav} />
       <ChapterRail ready={ready} section={section} onGo={goSection} />
+      {createPortal(
+        <SceneGuard onFail={() => setFlat(true)} fallback={<FlatCassette scroll={scene.scroll} portal={scene.portal} end={atEnd} />}>
+          <CassetteScene playing={playing} active={showing} nextUp={!showing && section === (atEnd ? "gallery" : "shelf")} interactive={ready && (atEnd ? endLive : heroLive)} motion={scene} />
+        </SceneGuard>,
+        host,
+      )}
       <Ticker title={nowPlaying.title} track={nowPlaying.track} playing={playing} onToggle={togglePlay} />
       <section ref={heroRef} id="tape" className="relative" style={{ height: `${SCENE_SVH}svh` }}>
       <motion.div
@@ -190,47 +252,19 @@ export default function App() {
           style={ready ? { opacity: shelfOpacity, clipPath: flat ? shelfClip : "none", pointerEvents: shelfEvents, willChange: "opacity" } : { opacity: 1, clipPath: "none", pointerEvents: "none", willChange: "opacity" }}
           className="absolute inset-0 z-0"
           aria-label="Releases"
-          inert={!shelfLive || section === "about" || section === "gallery"}
+          inert={!shelfLive || section === "about" || section === "gallery" || section === "end"}
         >
           <motion.div style={{ scale: shelfScale, willChange: "transform" }} className="absolute inset-0">
             <Shelf ref={shelfRef} flat={rowP} intro={intro} playing={playing} onTogglePlay={togglePlay} onNowPlaying={setNowPlaying} />
           </motion.div>
         </motion.section>
 
-        {/* warm halo + orange floor reflection, sized to the cassette */}
-        <motion.div style={{ opacity: fade }} className="absolute inset-0 pointer-events-none z-[1]" aria-hidden>
-          <div
-            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[78vw] h-[64vh]"
-            style={{ background: "radial-gradient(closest-side, rgba(255,75,18,.155) 0%, rgba(235,69,38,.12) 22%, rgba(190,56,80,.066) 46%, rgba(168,50,103,.024) 70%, transparent 100%)" }}
-          />
-          <div
-            className="glow-pulse absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
-            style={{
-              top: "calc(50% + min(1500px, 125svh, 150vw) * 0.3)",
-              width: "calc(min(1500px, 125svh, 150vw) * 0.54)",
-              height: "calc(min(1500px, 125svh, 150vw) * 0.1)",
-              background: "radial-gradient(closest-side, rgba(255,106,22,.44) 0%, rgba(228,76,16,.32) 26%, rgba(199,46,30,.17) 52%, rgba(168,50,103,.05) 78%, transparent 100%)",
-            }}
-          />
-        </motion.div>
+        <StageGlow opacity={fade} />
 
         {/* the cassette: full-screen canvas so the camera can fly through it */}
-        <motion.main
-          className="absolute inset-0 z-20 pointer-events-none"
-          data-cursor={tapeLabel}
-          style={{ visibility: heroDone ? "hidden" : "visible" }}
-        >
-          <SceneGuard onFail={() => setFlat(true)} fallback={<FlatCassette scroll={heroP} portal={portal} />}>
-            <CassetteScene
-              playing={playing}
-              active={!heroDone}
-              interactive={heroLive && ready}
-              motion={{ tiltX, tiltY, scroll: heroP, portal, power, ready, onHover: setOver, onTape: togglePlay, onHub: () => goSection("shelf") }}
-            />
-          </SceneGuard>
-        </motion.main>
+        <main ref={startSlot} className="absolute inset-0 z-20 pointer-events-none" data-cursor={tapeLabel} style={{ visibility: heroDone || atEnd ? "hidden" : "visible" }} />
 
-        <div className="absolute inset-0 pointer-events-none z-[40]" style={{ background: "radial-gradient(ellipse 110% 95% at 50% 50%, transparent 58%, rgba(0,0,0,.6) 100%)" }} />
+        <div className="stage-vignette" aria-hidden />
 
         <div className="flex-1" />
 
@@ -248,8 +282,10 @@ export default function App() {
         <motion.div className="absolute inset-0 z-[50] bg-black pointer-events-none" style={{ opacity: coverShade }} aria-hidden />
       </motion.div>
       </section>
-      <About playing={playing} away={section === "gallery"} onHear={hear} />
-      <Gallery ready={ready} here={section === "gallery"} onRewind={rewind} />
+      <About playing={playing} away={section === "gallery" || section === "end"} onHear={hear} />
+      <Gallery ready={ready} here={section === "gallery"} flight={flight} hole={wayOut} flat={flat}>
+        <Ending flight={flight} slot={endSlot} seen={atEnd && outSeen} live={endLive} flipped={flipped} cursor={endLabel} onFlip={flat ? undefined : flip} onRewind={rewind} />
+      </Gallery>
     </div>
   );
 }

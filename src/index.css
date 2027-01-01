@@ -13,11 +13,11 @@ html{ -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
 /* ---------------- type ----------------
    three voices, each with one job:
    --display  Anton, slanted like the lettering on the cassette: titles
-   --voice    Xanh Mono italic, a typewriter with a bookish hand: the story, told in sentences
+   --voice    Martian Mono, drawn narrow like the lettering on a tape machine: the story, told in sentences
    --ui       Archivo: names, controls, times */
-:root{ --display:'Anton', 'Arial Narrow', sans-serif; --voice:'Xanh Mono', 'Courier New', monospace; --ui:'Archivo', sans-serif; }
+:root{ --display:'Anton', 'Arial Narrow', sans-serif; --voice:'Martian Mono', 'Courier New', monospace; --ui:'Archivo', sans-serif; }
 .display{ font-family:var(--display); font-weight:400; font-style:italic; text-transform:uppercase; line-height:1; letter-spacing:-.005em; transform:skewX(-6deg); transform-origin:left bottom; }
-.voice{ font-family:var(--voice); font-style:italic; font-weight:400; letter-spacing:-.035em; line-height:1.32; color:var(--cream); text-wrap:balance; }
+.voice{ font-family:var(--voice); font-weight:400; font-stretch:75%; letter-spacing:-.045em; line-height:1.42; color:var(--cream); text-wrap:balance; }
 .small{ font-family:var(--ui); font-size:13px; font-weight:500; line-height:1.4; color:rgba(217,201,174,.78); font-variant-numeric:tabular-nums; }
 
 @keyframes glowPulse{ 0%,100%{ opacity:.55; transform:scaleX(1);} 50%{ opacity:.85; transform:scaleX(1.06);} }
@@ -134,6 +134,8 @@ html{ scrollbar-width:thin; scrollbar-color:#2a1d16 #050505; }
 /* ---------------- loader (system/Loader.tsx) ---------------- */
 .loader{ position:fixed; inset:0; z-index:100; display:grid; place-items:center; background:#050505; transition:opacity .9s .2s;
   opacity:.999; /* a hair under 1, so the browser really paints the shelf waiting behind it */ }
+/* a hair short of solid: browsers don't draw what a solid layer hides, and the scenes must be drawn behind this one */
+.loader[data-phase="load"]{ opacity:.99; }
 .loader[data-phase="leave"]{ opacity:0; pointer-events:none; }
 .counter{ display:flex; gap:3px; transition:transform .7s cubic-bezier(.6,0,.2,1), opacity .4s; }
 .loader[data-phase="leave"] .counter{ transform:scale(.9); opacity:0; }
@@ -156,25 +158,48 @@ html{ scrollbar-width:thin; scrollbar-color:#2a1d16 #050505; }
 .scrub:hover::before, .scrub:hover em, .scrub:hover i{ height:5px; margin-top:-2.5px; }
 .scrub:hover em{ opacity:1; } .scrub:hover b{ scale:1.25; } .scrub:hover span{ opacity:1; translate:-50% 0; }
 
+/* ---------------- the stage the cassette stands on: first scene and last ---------------- */
+.scene-host{ position:absolute; inset:0; }
+.stage-halo{ position:absolute; left:50%; top:50%; width:78vw; height:64vh; translate:-50% -50%;
+  background:radial-gradient(closest-side, rgba(255,75,18,.155) 0%, rgba(235,69,38,.12) 22%, rgba(190,56,80,.066) 46%, rgba(168,50,103,.024) 70%, transparent 100%); }
+.stage-pool{ --box:min(1500px, 125svh, 150vw); position:absolute; left:50%; top:calc(50% + var(--box) * .3); width:calc(var(--box) * .54); height:calc(var(--box) * .1); translate:-50% -50%;
+  background:radial-gradient(closest-side, rgba(255,106,22,.44) 0%, rgba(228,76,16,.32) 26%, rgba(199,46,30,.17) 52%, rgba(168,50,103,.05) 78%, transparent 100%); }
+.stage-vignette{ position:absolute; inset:0; z-index:40; pointer-events:none; background:radial-gradient(ellipse 110% 95% at 50% 50%, transparent 58%, rgba(0,0,0,.6) 100%); }
+
+/* ---------------- the last scene (components/end/Ending.tsx) ---------------- */
+.end{ position:absolute; inset:0; z-index:5; pointer-events:none; }
+.end-tape{ position:absolute; inset:0; z-index:20; }
+.end-foot{ position:absolute; left:0; right:0; bottom:0; z-index:41; width:100%; }
+.end-said{ display:flex; flex-direction:column; align-items:flex-end; text-align:right; }
+.end-said .hero-line{ margin-top:0; animation:endLine .7s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes endLine{ from{ opacity:0; translate:0 .5em; } to{ opacity:1; translate:0 0; } }
+.end-flip{ padding:10px 0; margin-bottom:-10px; font-size:15px; font-weight:600; cursor:pointer; color:var(--hot); transition:color .3s; }
+.end-flip:hover{ color:var(--cream); }
+@media (max-width: 767px){ .end .end-foot{ flex-direction:column-reverse; gap:16px; } .end-said{ align-items:flex-start; text-align:left; } .end-flip{ padding:12px 0; margin-bottom:-14px; } }
+@media (max-width: 960px) and (max-height: 480px){ .end .end-foot{ flex-direction:row; } .end-said{ align-items:flex-end; text-align:right; } .end-flip{ padding:4px 0; margin-bottom:0; } }
+
 /* ---------------- hero ---------------- */
 .hero-foot{ max-width:1840px; margin:0 auto; padding:0 48px 30px; display:flex; align-items:flex-end; justify-content:space-between; gap:24px; }
 .hero-name{ font-size:14px; font-weight:600; color:rgba(242,229,207,.92); }
-.hero-line{ margin-top:6px; font-size:clamp(21px, 1.55vw, 28px); max-width:20em; }
+.hero-line{ margin-top:8px; font-size:clamp(18px, 1.3vw, 24px); max-width:24em; }
 .listen-label{ font-size:15px; font-weight:600; white-space:nowrap; color:var(--cream); transition:color .3s; }
-.group:hover .listen-label{ color:var(--hot); }
+.ring-btn:hover .listen-label{ color:var(--hot); }
 @media (min-width: 768px){ :root{ --edge:48px; } }
 @media (max-width: 767px){
   .hero-foot{ flex-direction:column; align-items:flex-start; gap:22px; padding:0 var(--edge) 26px; }
-  .hero-line{ font-size:clamp(23px, 6.7vw, 30px); max-width:12em; }
+  .hero-line{ font-size:clamp(20px, 5.8vw, 26px); max-width:13em; }
 }
 @media (max-width: 960px) and (max-height: 480px){ .hero-foot{ flex-direction:row; align-items:flex-end; padding-bottom:14px; } .hero-line{ font-size:18px; } }
 .scroll-cue{ position:absolute; left:50%; bottom:26px; width:1px; height:46px; overflow:hidden; background:rgba(242,229,207,.16); }
 .scroll-cue{ display:none; } @media (min-width: 1200px) and (min-height: 600px){ .scroll-cue{ display:block; } }
 .scroll-cue::after{ content:""; position:absolute; inset:0; background:var(--hot); animation:cue 2.4s cubic-bezier(.6,0,.2,1) infinite; }
 @keyframes cue{ 0%{ transform:translateY(-101%); } 55%, 100%{ transform:translateY(101%); } }
-.listen-ring{ position:relative; }
+.ring-btn{ display:flex; align-items:center; gap:16px; cursor:pointer; color:var(--orange); }
+.listen-ring{ position:relative; flex:none; display:grid; place-items:center; width:52px; height:52px; border-radius:50%; border:1.5px solid var(--orange); transition:transform .3s, box-shadow .3s, background .3s; }
+.ring-btn:hover .listen-ring{ transform:scale(1.1); background:rgba(255,75,18,.1); box-shadow:0 0 28px rgba(255,75,18,.55); }
+.ring-rewind{ width:20px; height:20px; margin-right:2px; }
 .listen-ring::after{ content:""; position:absolute; inset:-1.5px; border-radius:50%; border:1.5px solid var(--orange); opacity:0; }
-.group:hover .listen-ring::after{ animation:ringOut 1.3s cubic-bezier(.2,.6,.3,1) infinite; }
+.ring-btn:hover .listen-ring::after{ animation:ringOut 1.3s cubic-bezier(.2,.6,.3,1) infinite; }
 @keyframes ringOut{ from{ opacity:.8; transform:scale(1); } to{ opacity:0; transform:scale(1.65); } }
 
 @media (prefers-reduced-motion: reduce){ .glow-pulse, .eq-bar, .ticker-stripes::before, .scroll-cue::after, .listen-ring::after{ animation:none !important; } }

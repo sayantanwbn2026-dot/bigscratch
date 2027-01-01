@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useScroll } from "framer-motion";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { deck } from "../../audio/deck";
 import { pointer } from "../../system/pointer";
 import { reducedMotion, velocity } from "../../system/smoothScroll";
 import { Drum } from "./drum";
-import { GALLERY_SVH, PICTURES, STOPS, stopPicture } from "./pictures";
+import { GALLERY_SVH, PICTURES, SPIN_SHARE, STOPS, stopPicture } from "./pictures";
 import "./gallery.css";
 
 /* Gallery — a zoetrope (drum.ts). It slides over About already spinning and slows
    onto the first picture; each scroll after that is one long spin to the next stop.
    Side pictures are a click away, ← → go one by one, and a click on the picture at
-   the back moves the camera in on it (Esc, another click or a scroll steps back). */
+   the back moves the camera in on it (Esc, another click or a scroll steps back).
+   The last scroll backs out of the cassette (end/Ending.tsx, passed in as children): the
+   room is seen through the hub's hole, shrinking and drifting away with it. */
 
 const N = PICTURES.length;
 const ARRIVE = 5; /* pictures that rush past as the section slides in */
 /* the story, one line per stop */
-const LINES = ["This is what it looked like.", "Between the songs.", "And that is the end of side A."];
+const LINES = ["This is what it looked like.", "Between the songs.", "The last frames on the reel."];
 const mod = (x: number, n: number) => ((x % n) + n) % n;
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -24,7 +26,19 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export default function GallerySection({ ready, here, onRewind }: { ready: boolean; here: boolean; onRewind: () => void }) {
+type Props = {
+  ready: boolean;
+  here: boolean;
+  /** the flight back out: 1 in the room, 0 when the cassette is at rest */
+  flight: MotionValue<number>;
+  /** the hub's hole on screen, written by the cassette's scene */
+  hole: { x: MotionValue<number>; y: MotionValue<number>; r: MotionValue<number> };
+  /** no 3D: the hole is cut here instead of in the scene */
+  flat: boolean;
+  children: ReactNode;
+};
+
+export default function GallerySection({ ready, here, flight, hole, flat, children }: Props) {
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLButtonElement>(null);
@@ -35,6 +49,13 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
   const [side, setSide] = useState<number | null>(null); /* picture under the mouse, in places from the back */
   const [broken, setBroken] = useState(false); /* no WebGL: show the picture on its own */
   const { scrollYProgress: entry } = useScroll({ target: sectionRef, offset: ["start end", "start start"] });
+  /* the room seen through the hole */
+  const words = useTransform(flight, [0.86, 0.97], [0, 1]);
+  const roomOpacity = useTransform(flight, [0.42, 0.56], [0, 1]);
+  const roomScale = useTransform(hole.r, (r) => 0.34 + 0.66 * Math.min(1, r / (Math.hypot(window.innerWidth, window.innerHeight) * 0.5)));
+  const roomX = useTransform([hole.x, hole.r], ([x, r]: number[]) => (r >= 1e5 ? 0 : x - window.innerWidth / 2));
+  const roomY = useTransform([hole.y, hole.r], ([y, r]: number[]) => (r >= 1e5 ? 0 : y - window.innerHeight / 2));
+  const roomClip = useTransform([hole.x, hole.y, hole.r], ([x, y, r]: number[]) => (r >= 1e5 ? "none" : `circle(${r}px at ${x}px ${y}px)`));
   const { scrollYProgress: pinned } = useScroll({ target: sectionRef, offset: ["start start", "end end"] });
 
   const st = useRef({ hand: 0, rot: 0, last: 0, speed: 0, from: 0, to: 0, mix: 1, open: 0, wantOpen: false, side: null as number | null, hover: 0, hoverAt: 0, active: 0, stop: 0, drawn: 0, key: "" });
@@ -61,7 +82,7 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
       s.last = now;
 
       /* where the scroll and the visitor's own turns have put the drum */
-      const p = clamp(pinned.get()) * (STOPS - 1);
+      const p = clamp(pinned.get() / SPIN_SHARE) * (STOPS - 1);
       const k = Math.min(Math.floor(p), STOPS - 2);
       const f = easeInOut(clamp((p - k - 0.06) / 0.88));
       const scrolled = stopPicture(k) + (stopPicture(k + 1) - stopPicture(k)) * f;
@@ -98,7 +119,7 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
       }
 
       /* scrolling away closes an opened picture */
-      if (s.wantOpen && (Math.abs(p - Math.round(p)) > 0.03 || e < 0.98)) show(false);
+      if (s.wantOpen && (Math.abs(p - Math.round(p)) > 0.03 || e < 0.98 || flight.get() < 0.99)) show(false);
       s.open += ((s.wantOpen ? 1 : 0) - s.open) * (still ? 1 : 1 - Math.exp(-dt * 5));
       if (Math.abs((s.wantOpen ? 1 : 0) - s.open) < 0.0005) s.open = s.wantOpen ? 1 : 0;
 
@@ -132,7 +153,7 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
         drum.render({ rot: s.rot + N * 1000, speed: s.speed, held: [mod(s.from, N), idx, smooth(0, 1, s.mix)], open: easeInOut(s.open), hover: s.hoverAt, hoverAmt: s.hover, beat });
       }
     },
-    [entry, pinned, show],
+    [entry, pinned, flight, show],
   );
 
   /* ---------------- set up once the opening has cleared; run only while on screen ---------------- */
@@ -230,7 +251,10 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
   const pic = PICTURES[active];
   return (
     <section ref={sectionRef} id="gallery" className="gallery" style={{ height: `${GALLERY_SVH}svh` }} aria-label="Gallery">
-      <div ref={stageRef} className="gallery-stage" inert={!here}>
+      <div ref={stageRef} className="gallery-stage">
+      <div className="absolute inset-0" inert={!here}>
+        <motion.div className="absolute inset-0" style={flat ? { clipPath: roomClip } : undefined}>
+        <motion.div className="gallery-room" style={{ x: roomX, y: roomY, scale: roomScale, opacity: roomOpacity }}>
         <button
           ref={hostRef}
           className="gallery-drum"
@@ -241,8 +265,11 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
           onClick={onClick}
         />
         {broken && <img className="gallery-plain" src={pic.src} alt={pic.title} />}
-        <div className="gallery-veil" />
+        </motion.div>
+        </motion.div>
 
+        <motion.div style={{ opacity: words }}>
+        <div className="gallery-veil" />
         <div ref={capRef} className="gallery-cap">
           <p className="voice" key={`s${stop}`}>
             {LINES[stop]}
@@ -253,9 +280,6 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
         </div>
 
         <div className="gallery-tools">
-          <button className="gallery-rewind" data-on={stop === STOPS - 1} inert={stop !== STOPS - 1} onClick={onRewind}>
-            Rewind to the start
-          </button>
           <span className="small gallery-count">
             {active + 1} of {N}
           </span>
@@ -267,6 +291,9 @@ export default function GallerySection({ ready, here, onRewind }: { ready: boole
             </button>
           ))}
         </div>
+        </motion.div>
+      </div>
+      {children}
       </div>
     </section>
   );

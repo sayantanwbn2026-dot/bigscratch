@@ -140,7 +140,7 @@
 .deck-bar, .shelf-story, .shelf-hint { will-change: transform, opacity; }
 .shelf-halo { will-change: transform, opacity; }
 .shelf-artist { position: absolute; width: 0; pointer-events: none; will-change: opacity; left: calc(50% + var(--card-w) * .5); top: calc(40% - min(15vw, 290px) * .3); bottom: 3.5%; }
-.shelf-story { position: absolute; left: 48px; bottom: 30px; max-width: 15em; pointer-events: none; font-size: clamp(21px, 1.55vw, 28px); }
+.shelf-story { position: absolute; left: 48px; bottom: 30px; max-width: 17em; pointer-events: none; font-size: clamp(18px, 1.3vw, 24px); }
 .shelf-hint { position: absolute; right: 56px; bottom: 32px; display: flex; gap: 16px; pointer-events: none; }
 .shelf-hint b { font-weight: 600; color: var(--hot); }
 @media (max-width: 900px) { .deck-time, .deck-bar .scrub { display: none; } }
@@ -152,15 +152,15 @@
 .shelf-stage[data-tall="true"] .deck-keys { gap: 18px; }
 .shelf-stage[data-tall="true"] .deck-keys svg { width: 22px; height: 22px; }
 .shelf-stage[data-tall="true"] .shelf-artist { left: 74%; top: calc(var(--rail-y) + var(--card-w) * .53); bottom: 100px; }
-.shelf-stage[data-tall="true"] .shelf-story { left: var(--edge); right: auto; bottom: auto; top: calc(var(--rail-y) + var(--card-w) * .6 + 9svh); width: 50%; font-size: clamp(22px, 6.6vw, 30px); }
+.shelf-stage[data-tall="true"] .shelf-story { left: var(--edge); right: auto; bottom: auto; top: calc(var(--rail-y) + var(--card-w) * .6 + 9svh); width: 50%; font-size: clamp(18px, 5.3vw, 25px); }
 .shelf-stage[data-tall="true"] .shelf-hint { left: var(--edge); right: auto; bottom: 116px; }
 
 /* tablets: the same arrangement, with the player no wider than it needs to be */
-@media (min-width: 700px) { .shelf-stage[data-tall="true"] .shelf-story { font-size: 38px; width: 44%; } .shelf-stage[data-tall="true"] .shelf-artist { left: 68%; } }
+@media (min-width: 700px) { .shelf-stage[data-tall="true"] .shelf-story { font-size: 32px; width: 44%; } .shelf-stage[data-tall="true"] .shelf-artist { left: 68%; } }
 /* a phone on its side */
 .shelf-stage[data-short="true"] .deck-bar { height: 56px; top: calc(var(--rail-y) + var(--card-w) * .575 + 5vh); padding: 0 22px; gap: 18px; }
 .shelf-stage[data-short="true"] .deck-cover { width: 38px; height: 38px; }
-.shelf-stage[data-short="true"] .shelf-story { bottom: 16px; max-width: none; font-size: 18px; white-space: nowrap; }
+.shelf-stage[data-short="true"] .shelf-story { bottom: 16px; max-width: none; font-size: 15px; white-space: nowrap; }
 .shelf-stage[data-short="true"] .shelf-hint { bottom: 18px; }
 
 /* ---------------- the artist (Character.tsx) ---------------- */
