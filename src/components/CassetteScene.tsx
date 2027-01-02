@@ -247,7 +247,6 @@ export type CassetteMotion = {
   /** a click on the shell / on the right hub */
   onTape?: () => void;
   onHub?: () => void;
-  /** stage lights, 0..1: how brightly the scene is lit */
   /** written each frame: on-screen circle (px) of the right hub's spindle hole */
   portal?: { x: MotionValue<number>; y: MotionValue<number>; r: MotionValue<number> };
 };
@@ -462,7 +461,7 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
     const tx = motion.tiltX?.get() ?? 0;
     const ty = motion.tiltY?.get() ?? 0;
     const at = motion.scroll?.get() ?? 0;
-    if (shared.snap) shared.p = at;
+    if (shared.snap || motion.ready === false) shared.p = at;
     const p = shared.unseen ? 0.6 : (shared.p = THREE.MathUtils.damp(shared.p, at, 6, delta));
 
     shared.soft.value = 3.2 * smooth([0.72, 0.9], p);
@@ -471,7 +470,8 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
     /* it holds the exact pose of the loader's picture, then starts to drift once that has faded into it */
     const f = feel.current;
     if (motion.ready !== false) f.held += delta;
-    f.sway = smooth([1, 3.5], f.held);
+    f.sway = smooth([2, 4.5], f.held);
+    const set = shared.snap || f.sway === 0; /* no easing into that pose either: the loader runs through every scene, the mirrored ending last */
     f.lift = THREE.MathUtils.damp(f.lift, f.over ? 1 : 0, 6, delta);
     f.beat = THREE.MathUtils.damp(f.beat, deck.level(), 14, delta);
     f.pressV += (-190 * f.press - 15 * f.pressV) * Math.min(delta, 0.033);
@@ -486,9 +486,9 @@ function Cassette({ playing, motion, shared }: { playing: boolean; motion: Casse
     const over = f.turn * live;
     /* the studio turns with the closing pose, so the plastic catches it as it does in the opening one */
     state.scene.environmentRotation.y = end ? STUDIO_TURN * (1 - facing) : 0;
-    f.ry = shared.snap ? targetY : THREE.MathUtils.damp(f.ry, targetY, 4, delta);
+    f.ry = set ? targetY : THREE.MathUtils.damp(f.ry, targetY, 4, delta);
     g.rotation.y = f.ry + over * Math.PI;
-    g.rotation.x = shared.snap ? targetX : THREE.MathUtils.damp(g.rotation.x, targetX, 4, delta);
+    g.rotation.x = set ? targetX : THREE.MathUtils.damp(g.rotation.x, targetX, 4, delta);
     g.rotation.z = THREE.MathUtils.lerp(REST.z * lean, 0, facing) * (1 - 2 * over) + Math.sin(t * 0.33) * 0.015 * f.sway * live;
     const arc = Math.sin(Math.PI * THREE.MathUtils.clamp(over, 0, 1));
     g.position.y = Math.sin(t * 0.6) * 0.05 * f.sway * live + arc * 0.16;

@@ -25,6 +25,7 @@ import { jumpToY, lockScroll, scrollToY, startSmoothScroll, velocity } from "./s
 
 /* the story opens on how long it took to make */
 const YEARS = capital(numberWord(Number(CHAPTERS[CHAPTERS.length - 1].year) - Number(CHAPTERS[0].year)));
+const LINE = `${YEARS} years of songs, wound onto one tape.`;
 const EASE = [0.22, 1, 0.36, 1] as const;
 const ramp = (v: number, a: number, b: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
 const Shelf = memo(ShelfSection);
@@ -226,7 +227,7 @@ export default function App() {
 
   return (
     <div className="bg-[#050505]">
-      <Loader onDone={onLoaded} />
+      <Loader onDone={onLoaded} line={LINE} aside={<ListenCTA playing={false} onToggle={togglePlay} />} />
       <Cursor />
       <Header ready={ready} section={section} live={section === "shelf" && nowPlaying.title === RELEASES[LIVE].title} onNav={onNav} />
       <ChapterRail ready={ready} section={section} onGo={goSection} />
@@ -266,14 +267,17 @@ export default function App() {
         <div className="flex-1" />
 
         <motion.footer inert={!heroLive} style={{ opacity: fade, pointerEvents: footerEvents }} className="relative z-30 shrink-0">
-          <motion.div {...fadeUp(1)} className="hero-foot">
-            <div>
+          <div className="hero-foot">
+            {/* the loader has just typed this, here: it stays where it is while the loader fades */}
+            <div style={{ opacity: ready ? 1 : 0 }}>
               <p className="hero-name">Roni Mukherjee, Kolkata</p>
-              <h1 className="hero-line voice">{YEARS} years of songs, wound onto one tape.</h1>
+              <h1 className="hero-line voice">{LINE}</h1>
             </div>
-            <span className="scroll-cue" aria-hidden />
-            <ListenCTA playing={playing} onToggle={togglePlay} />
-          </motion.div>
+            <motion.div {...fadeUp(0.8)}>
+              <span className="scroll-cue" aria-hidden />
+              <ListenCTA playing={playing} onToggle={togglePlay} />
+            </motion.div>
+          </div>
         </motion.footer>
 
         <motion.div className="absolute inset-0 z-[50] bg-black pointer-events-none" style={{ opacity: coverShade }} aria-hidden />
